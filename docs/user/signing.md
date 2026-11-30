@@ -117,14 +117,20 @@ need a small step to get it from there to a file `SB_CONFIG_BOOT_SIGNATURE_KEY_F
   workflows triggered by a pull request from a fork.
 
 * **GitLab CI**: add a CI/CD variable of type **File** (Settings → CI/CD → Variables), with
-  **Protected** and **Masked** both on. GitLab writes its content to a temporary file for the job
-  and sets the variable to that file's path, so no separate write step is needed:
+  **Protected** on. GitLab writes its content to a temporary file for the job and sets the variable
+  to that file's path, so no separate write step is needed:
 
   ```yaml
   build:
     script:
-      - west build --sysbuild -- -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="$SIGNING_KEY_FILE"
+      - west build --sysbuild -- -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$SIGNING_KEY_FILE\"
   ```
+
+  GitLab cannot mask a PEM file: it masks only values on a single line with no spaces (see
+  [Mask a CI/CD variable](https://docs.gitlab.com/ci/variables/#mask-a-cicd-variable)). The job's
+  environment holds only the file's path, so the key stays out of the log unless something prints
+  the file. To have it masked too, store the key base64-encoded on one line, as a masked variable,
+  and decode it to a file in the job (not tested here).
 
 Either still puts the private key on the runner's filesystem for the signing step. Neither snippet
 deletes the file afterwards: on a GitHub-hosted or GitLab SaaS runner that doesn't matter, since
