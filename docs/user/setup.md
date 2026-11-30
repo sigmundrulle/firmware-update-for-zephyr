@@ -55,6 +55,23 @@ Then run `west update`.
 * `CONFIG_MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT` left at fuz's default, `n`, so that a client
   cannot confirm an update before it has run. The build stops if the product sets it to `y`.
 
+## SMP frames
+
+With MCUboot, fuz builds in its SMP transport (`CONFIG_FUZ_SMP=y`). Set it to `n` to use fuz without
+SMP; `fuz_receive_smp_frame()` then returns `-ENOTSUP`.
+
+The product does two things (see `fuz_write_fn` and `fuz_receive_smp_frame()` in
+`include/fuz/fuz.h` for threads and errors):
+
+* At startup, it gives fuz the function that writes to its serial port, with `fuz_init()`. fuz calls
+  it from mcumgr's thread, once for each frame.
+* It passes each line that starts with `0x06 0x09` or `0x04 0x14` to `fuz_receive_smp_frame()`,
+  always from the same thread. Other lines are the product's own, and are refused with `-EINVAL`.
+
+fuz does not turn on mcumgr's command groups yet. To try the transport, turn on `CONFIG_MCUMGR_GRP_OS`
+and `CONFIG_MCUMGR_GRP_OS_ECHO` (`smpmgr`'s and other clients' *os echo*). The os group also brings
+*os reset*, which for now restarts the board at once: the restart handshake is not implemented yet.
+
 ## Log level
 
 fuz logs through Zephyr's logging, as the log module `fuz`. Its level, `CONFIG_FUZ_LOG_LEVEL`, is
