@@ -20,9 +20,10 @@ product's `sysbuild.conf`:
 SB_CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y
 ```
 
-Zephyr's own base default for the choice is `_RSA`, but most boards' own `Kconfig.sysbuild`
-override it to `_NONE` — so `_NONE`, not `_RSA`, is what most products actually build with before
-signing is turned on.
+Set the type explicitly. Zephyr's default is `_RSA`, and some boards change it to `_NONE` in their
+own `Kconfig.sysbuild`, so the default depends on the board. With `_RSA` and no key of the
+product's own, the image is signed with MCUboot's public development key (`root-rsa-2048.pem`),
+which anyone has.
 
 * **ECDSA P-256** and **Ed25519** both run on MCUboot's bundled TinyCrypt by default: no mbedTLS or
   other crypto library needs to be built in. Ed25519 adds a fixed 144 bytes of TLV overhead to the
