@@ -47,3 +47,5 @@ version.
 - The word *test* (MCUboot's and mcumgr's) or *trial* for the state between swap and confirm.
 - The size of the buffer for SMP responses, and that mcumgr finds the previous image at the start of the
   second slot after a swap.
+- A check at build time that the signed image fits where MCUboot needs it, moved from P02 into fuz
+  (#32).
