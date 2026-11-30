@@ -27,7 +27,7 @@ signing is turned on.
 * **ECDSA P-256** and **Ed25519** both run on MCUboot's bundled TinyCrypt by default: no mbedTLS or
   other crypto library needs to be built in. Ed25519 adds a fixed 144 bytes of TLV overhead to the
   image; ECDSA P-256 adds about 150, varying by a couple of bytes because its DER-encoded signature
-  depends on the sign bit of two 256-bit integers (MCUboot's own `docs/ecdsa.md` covers why).
+  depends on the sign bit of two 256-bit integers (see `ecdsa.md` in MCUboot's own `docs/` folder).
   A product that needs the exact figure can measure it with its own tool, for example
   `tools/check_image_size.py`. ECDSA
   P-256 is the more established of the two in this ecosystem and the more likely to have a hardware
