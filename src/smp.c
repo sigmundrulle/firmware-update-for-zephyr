@@ -11,7 +11,6 @@
 #include <zephyr/mgmt/mcumgr/transport/smp.h>
 #include <zephyr/net_buf.h>
 #include <zephyr/sys/byteorder.h>
-#include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 
 #include <mgmt/mcumgr/transport/smp_internal.h>
@@ -72,18 +71,10 @@ static int smp_output(struct net_buf *nb)
 	return 0;
 }
 
-static uint16_t smp_get_mtu(const struct net_buf *nb)
-{
-	ARG_UNUSED(nb);
-
-	return CONFIG_MCUMGR_TRANSPORT_NETBUF_SIZE;
-}
-
 static struct smp_transport transport = {
 	.functions =
 		{
 			.output = smp_output,
-			.get_mtu = smp_get_mtu,
 		},
 };
 
