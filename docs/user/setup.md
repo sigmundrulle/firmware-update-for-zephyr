@@ -69,9 +69,9 @@ The product does two things (see `fuz_write_fn` and `fuz_receive_smp_frame()` in
   always from the same thread. Other lines are the product's own, and are refused with `-EINVAL`.
 
 fuz does not turn on mcumgr's command groups yet. To try the transport, turn on
-`CONFIG_MCUMGR_GRP_OS` and `CONFIG_MCUMGR_GRP_OS_ECHO`, and send an *os echo* from an SMP client. The
-os group also brings *os reset*, which for now restarts the board at once: the restart handshake is
-not implemented yet.
+`CONFIG_MCUMGR_GRP_OS` and `CONFIG_MCUMGR_GRP_OS_ECHO`, and send an *os echo* from an SMP client.
+The os group also brings *os reset*, which for now restarts the board at once: the restart handshake
+is not implemented yet.
 
 ## Log level
 
