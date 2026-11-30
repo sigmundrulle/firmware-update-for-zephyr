@@ -57,14 +57,18 @@ int fuz_write_out(const uint8_t *data, size_t len)
 	return fuz_write(data, len, fuz_user);
 }
 
+#if !defined(CONFIG_FUZ_SMP)
+
+/* With CONFIG_FUZ_SMP, smp.c has the real one. */
 int fuz_receive_smp_frame(const uint8_t *data, size_t len)
 {
-	/* Not implemented yet: SMP transport. */
 	ARG_UNUSED(data);
 	ARG_UNUSED(len);
 
 	return -ENOTSUP;
 }
+
+#endif /* !CONFIG_FUZ_SMP */
 
 bool fuz_is_restart_requested(void)
 {

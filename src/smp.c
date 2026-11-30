@@ -10,11 +10,19 @@
 #include <zephyr/mgmt/mcumgr/transport/serial.h>
 #include <zephyr/mgmt/mcumgr/transport/smp.h>
 #include <zephyr/net_buf.h>
+#include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
+#include <zephyr/toolchain.h>
 
+#include <mgmt/mcumgr/transport/smp_internal.h>
+
+#include "fuz/fuz.h"
 #include "fuz_internal.h"
 
 LOG_MODULE_DECLARE(fuz, CONFIG_FUZ_LOG_LEVEL);
+
+/* The longest frame accepted, the newline included: the same as Zephyr's UART transport. */
+#define FUZ_RX_FRAME_SIZE 128U
 
 /* The response frame being put together; only mcumgr's thread uses it. */
 static uint8_t tx_frame[MCUMGR_SERIAL_MAX_FRAME];
@@ -85,3 +93,48 @@ static int fuz_smp_init(void)
 }
 
 SYS_INIT(fuz_smp_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+
+int fuz_receive_smp_frame(const uint8_t *data, size_t len)
+{
+	/*
+	 * Aligned: mcumgr reads the start bytes as a uint16_t, which faults at an odd address on
+	 * Cortex-M0+.
+	 */
+	static uint8_t frame[FUZ_RX_FRAME_SIZE] __aligned(2);
+	static struct mcumgr_serial_rx_ctxt rx;
+	struct net_buf *nb;
+	uint16_t start;
+
+	if (!fuz_is_initialized()) {
+		return -EPERM;
+	}
+
+	if ((data == NULL) || (len < sizeof(start)) || (len > sizeof(frame))) {
+		return -EINVAL;
+	}
+
+	start = sys_get_be16(data);
+	if (start != MCUMGR_SERIAL_HDR_PKT && start != MCUMGR_SERIAL_HDR_FRAG) {
+		return -EINVAL;
+	}
+
+	/* Allocated here and not by mcumgr, whose NULL below does not say why. */
+	if (rx.nb == NULL) {
+		rx.nb = smp_packet_alloc();
+		if (rx.nb == NULL) {
+			return -ENOMEM;
+		}
+		net_buf_reset(rx.nb);
+	}
+
+	memcpy(frame, data, len);
+
+	/* NULL until the packet is complete; a broken frame is dropped, and the client times out.
+	 */
+	nb = mcumgr_serial_process_frag(&rx, frame, len);
+	if (nb != NULL) {
+		smp_rx_req(&transport, nb);
+	}
+
+	return 0;
+}
