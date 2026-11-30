@@ -106,9 +106,11 @@ need a small step to get it from there to a file `SB_CONFIG_BOOT_SIGNATURE_KEY_F
 
   ```yaml
   - name: Write signing key
-    run: printf '%s' "${{ secrets.SIGNING_KEY }}" > signing-key.pem
+    env:
+      SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+    run: printf '%s\n' "$SIGNING_KEY" > signing-key.pem
   - name: Build
-    run: west build --sysbuild -- -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="$PWD/signing-key.pem"
+    run: west build --sysbuild -- -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$PWD/signing-key.pem\"
   ```
 
   GitHub masks the secret if it appears in a log, and withholds repository secrets entirely from
