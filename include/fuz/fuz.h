@@ -19,7 +19,16 @@ extern "C" {
  * @typedef fuz_write_fn
  * @brief Callback that writes fuz's SMP responses to the product's serial port.
  *
- * Called from mcumgr's thread. @p data is only valid during the call.
+ * Called from mcumgr's thread, once for each frame: a whole line, at most 127 bytes, that ends with
+ * a newline. Write it in one piece, so that the product's own text cannot end up inside it. @p data
+ * is only valid during the call.
+ *
+ * It must not block for long: mcumgr handles no other request meanwhile. It may run while the
+ * product writes to the same port, so the product has to keep the two apart, for example with an
+ * output buffer.
+ *
+ * If it fails, fuz leaves out the rest of the response and sends no error response: the request may
+ * have been carried out. The client times out and can send it again.
  *
  * @param data Bytes to write.
  * @param len Number of bytes in @p data.
@@ -47,17 +56,26 @@ int fuz_init(fuz_write_fn write, void *user);
  * @brief Pass one SMP frame from the product's serial port to fuz.
  *
  * Call it for each received frame, that is a line starting with 0x06 0x09 (first frame of an SMP
- * packet) or 0x04 0x14 (continuation); the newline at the end may be included or left out. fuz
- * copies the frame, so @p data is only needed during the call. Does not block. The response, once
- * the whole SMP packet has arrived, is written later through the fuz_write_fn given to fuz_init().
+ * packet) or 0x04 0x14 (continuation); the newline at the end may be included or left out. At most
+ * 128 bytes. fuz copies the frame, so @p data is only needed during the call.
+ *
+ * Always call it from the same thread, not from an interrupt: fuz keeps the packet between calls.
+ * Does not block. Once the whole SMP packet has arrived, mcumgr's thread handles it and the
+ * response is written through the fuz_write_fn given to fuz_init(). That thread's priority is
+ * CONFIG_MCUMGR_TRANSPORT_WORKQUEUE_THREAD_PRIO: if the product's threads have a higher priority,
+ * it only runs while they sleep.
+ *
+ * A broken frame, for example with a wrong checksum, is dropped without an error. The client times
+ * out and can send the request again.
  *
  * @param data The frame, from its start bytes.
  * @param len Number of bytes in @p data.
  *
- * @retval 0 The frame was accepted.
+ * @retval 0 The frame was taken.
+ * @retval -ENOTSUP fuz is built without CONFIG_FUZ_SMP.
  * @retval -EPERM fuz_init() has not been called.
- * @retval -EINVAL @p data is not an SMP frame.
- * @retval -ENOMEM No room for the frame; fuz is still handling earlier packets.
+ * @retval -EINVAL @p data is NULL, is not an SMP frame or is too long.
+ * @retval -ENOMEM No buffer is free, fuz is still handling earlier packets. The frame is lost.
  */
 int fuz_receive_smp_frame(const uint8_t *data, size_t len);
 
