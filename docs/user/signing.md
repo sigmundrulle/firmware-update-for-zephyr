@@ -115,7 +115,14 @@ need a small step to get it from there to a file `SB_CONFIG_BOOT_SIGNATURE_KEY_F
       - west build --sysbuild -- -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="$SIGNING_KEY_FILE"
   ```
 
-Either still puts the private key on the runner's filesystem for the signing step.
+Either still puts the private key on the runner's filesystem for the signing step. Neither snippet
+deletes the file afterwards: on a GitHub-hosted or GitLab SaaS runner that doesn't matter, since
+the whole virtual machine is destroyed when the job ends. A self-hosted runner is not guaranteed
+to clean its workspace between jobs, so add an explicit, unconditional cleanup step there (an `rm
+-f` of the file, or of the path in GitLab's `$SIGNING_KEY_FILE`) after the build step, so it also
+runs if the build fails. Either way, a later step that uploads the whole workspace as a build
+artifact, not just the build output, re-exposes the file even after it has been removed from the
+runner.
 
 If the key must never touch the build machine at all, `imgtool sign` also supports signing outside
 the build: `--vector-to-sign digest` writes out what needs to be signed instead of a signed image,
