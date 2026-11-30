@@ -124,9 +124,13 @@ int fuz_confirm(void);
  * Call it when the product's self-test after an update has failed. Shut down in an orderly way
  * first, as before fuz_set_ready_for_restart(). Allowed in every confirm mode.
  *
- * Does not return if the running image is not confirmed: the board restarts.
+ * Restarts only if MCUboot will start the image in slot 1: normally the previous image, or the one
+ * the client has marked with SMP image test or confirm. Does not return then: the board restarts.
  *
  * @retval -EALREADY The running image is already confirmed, so there is nothing to go back to.
+ * @retval -ENOENT The running image is not confirmed, but MCUboot has no image to go back to, for
+ *         example when the image was flashed with a trailer (imgtool --pad). Nothing is restarted.
+ * @retval -EIO MCUboot's swap state could not be read. Nothing is restarted.
  */
 int fuz_revert(void);
 

@@ -126,11 +126,34 @@ int fuz_confirm(void)
 
 int fuz_revert(void)
 {
+	int swap_type;
+
 	if (fuz_is_confirmed()) {
 		return -EALREADY;
 	}
 
-	LOG_INF("Restarting without confirming, MCUboot goes back to the previous image");
+	/*
+	 * Not confirmed is not enough: an image flashed with imgtool's --pad, or a trailer that
+	 * could not be read, is not confirmed either, and a restart would start the same image
+	 * again.
+	 */
+	swap_type = mcuboot_swap_type();
+
+	switch (swap_type) {
+	case BOOT_SWAP_TYPE_REVERT:
+	/* The client has marked the image in slot 1, so MCUboot starts that one instead. */
+	case BOOT_SWAP_TYPE_TEST:
+	case BOOT_SWAP_TYPE_PERM:
+		break;
+	case BOOT_SWAP_TYPE_NONE:
+		LOG_ERR("Cannot revert: MCUboot has no image to go back to");
+		return -ENOENT;
+	default:
+		LOG_ERR("Cannot revert: could not read MCUboot's swap state: %d", swap_type);
+		return -EIO;
+	}
+
+	LOG_INF("Restarting without confirming, MCUboot starts the image in slot 1");
 	/* Deferred logging would lose the line above at the restart: write it out now. */
 	LOG_PANIC();
 
