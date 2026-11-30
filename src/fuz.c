@@ -13,6 +13,7 @@
 #include <zephyr/toolchain.h>
 
 #include "fuz/fuz.h"
+#include "fuz_internal.h"
 
 LOG_MODULE_REGISTER(fuz, CONFIG_FUZ_LOG_LEVEL);
 
@@ -40,6 +41,20 @@ int fuz_init(fuz_write_fn write, void *user)
 	fuz_user = user;
 
 	return 0;
+}
+
+bool fuz_is_initialized(void)
+{
+	return fuz_write != NULL;
+}
+
+int fuz_write_out(const uint8_t *data, size_t len)
+{
+	if (!fuz_is_initialized()) {
+		return -EPERM;
+	}
+
+	return fuz_write(data, len, fuz_user);
 }
 
 int fuz_receive_smp_frame(const uint8_t *data, size_t len)
