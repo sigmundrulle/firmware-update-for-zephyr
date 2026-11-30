@@ -68,25 +68,37 @@ bool fuz_is_confirmed(void)
 	return boot_is_img_confirmed();
 }
 
-#if defined(CONFIG_FUZ_CONFIRM_AT_BOOT)
-
-static int fuz_confirm_at_boot(void)
+/* Returns 0, -EALREADY, or -EIO if the confirmation could not be written. */
+static int confirm_running_image(void)
 {
 	int rc;
 
 	if (fuz_is_confirmed()) {
-		return 0;
+		return -EALREADY;
 	}
 
 	rc = boot_write_img_confirmed();
 	if (rc != 0) {
+		/*
+		 * Not passed on: Zephyr documents a negative errno, but it can be one of MCUboot's
+		 * own codes, which are positive (BOOT_EFLASH is 1), or -1, the same as -EPERM.
+		 */
 		LOG_ERR("Could not confirm the running image: %d", rc);
-		return rc;
+		return -EIO;
 	}
 
 	LOG_INF("Running image confirmed");
 
 	return 0;
+}
+
+#if defined(CONFIG_FUZ_CONFIRM_AT_BOOT)
+
+static int fuz_confirm_at_boot(void)
+{
+	int rc = confirm_running_image();
+
+	return (rc == -EALREADY) ? 0 : rc;
 }
 
 SYS_INIT(fuz_confirm_at_boot, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
@@ -105,13 +117,8 @@ int fuz_confirm(void)
 	 * With CONFIG_FUZ_CONFIRM_AT_BOOT, fuz_confirm_at_boot() has confirmed already, so this
 	 * returns -EALREADY; if that write failed, this tries again.
 	 */
-	if (fuz_is_confirmed()) {
-		return -EALREADY;
-	}
-
-	rc = boot_write_img_confirmed();
+	rc = confirm_running_image();
 	if (rc != 0) {
-		LOG_ERR("Could not confirm the running image: %d", rc);
 		return rc;
 	}
 
@@ -119,8 +126,6 @@ int fuz_confirm(void)
 	 * Not implemented yet: stopping the CONFIG_FUZ_CONFIRM_TIMEOUT_MS time limit. Only after a
 	 * successful write, so that MCUboot still goes back if the write failed.
 	 */
-	LOG_INF("Running image confirmed");
-
 	return 0;
 }
 

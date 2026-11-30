@@ -114,7 +114,7 @@ bool fuz_is_confirmed(void);
  * @retval 0 Success.
  * @retval -EALREADY The running image is already confirmed.
  * @retval -EPERM CONFIG_FUZ_CONFIRM_BY_CLIENT is selected, so only the client may confirm.
- * @retval -errno Other negative errno if the confirmation could not be written to flash.
+ * @retval -EIO The confirmation could not be written to flash.
  */
 int fuz_confirm(void);
 
