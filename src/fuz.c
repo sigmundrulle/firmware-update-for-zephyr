@@ -17,6 +17,7 @@
 #include <bootutil/image.h>
 
 #include "fuz/fuz.h"
+#include "fuz_internal.h"
 
 /* The hash TLV MCUboot checks, as mcumgr's image management chooses it. */
 #if defined(CONFIG_MCUBOOT_BOOTLOADER_USES_SHA512)
@@ -266,6 +267,19 @@ static int read_version_at(const struct flash_area *fa, off_t off,
 	return 0;
 }
 
+int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
+			       struct mcuboot_img_sem_ver *version)
+{
+	int rc = read_version_at(fa, start, version);
+
+	/* After a confirmed swap, the previous image is at the start, where Zephyr doesn't look. */
+	if (rc == -ENOENT && start != 0) {
+		rc = read_version_at(fa, 0, version);
+	}
+
+	return rc;
+}
+
 int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
 {
 	const struct flash_area *fa;
@@ -287,12 +301,7 @@ int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
 	 * the start while the previous image waits to be swapped back; elsewhere at the start.
 	 */
 	start = (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID);
-	rc = read_version_at(fa, start, version);
-
-	/* After a confirmed swap, the previous image is at the start, where Zephyr doesn't look. */
-	if (rc == -ENOENT && start != 0) {
-		rc = read_version_at(fa, 0, version);
-	}
+	rc = fuz_read_secondary_version(fa, start, version);
 
 	flash_area_close(fa);
 

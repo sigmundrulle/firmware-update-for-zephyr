@@ -16,6 +16,7 @@
 
 #include "fakes.h"
 #include "fuz/fuz.h"
+#include "fuz_internal.h"
 
 /* The flash area the boot_fetch_active_slot() fake answers, passed on to the header read. */
 #define ACTIVE_SLOT 3U
@@ -236,4 +237,70 @@ ZTEST(fuz_secondary_version, test_passes_on_an_open_error)
 
 	zassert_equal(fuz_get_secondary_version(&version), -ENODEV);
 	zassert_equal(flash_area_close_fake.call_count, 0, "nothing to close");
+}
+
+/*
+ * Swap using offset cannot be built on native_sim, where boot_get_image_start_offset() is 0, so
+ * these give the start offset themselves.
+ */
+
+/* One sector in, where swap using offset places a new image. */
+#define SECTOR 256U
+
+/* Write a complete image at off with the given major version. */
+static void put_image(size_t off, uint8_t major)
+{
+	put_tlvs(put_header(off), IMAGE_TLV_INFO_MAGIC, 1);
+	slot1[off + 20] = major;
+}
+
+ZTEST(fuz_secondary_version, test_offset_reads_a_new_image_one_sector_in)
+{
+	struct mcuboot_img_sem_ver version = {0};
+
+	put_image(SECTOR, 3U);
+
+	zassert_equal(fuz_read_secondary_version(&slot1_area, SECTOR, &version), 0);
+	zassert_equal(version.major, 3);
+}
+
+ZTEST(fuz_secondary_version, test_offset_reads_the_previous_image_at_the_start)
+{
+	struct mcuboot_img_sem_ver version = {0};
+
+	put_image(0, 1U);
+
+	zassert_equal(fuz_read_secondary_version(&slot1_area, SECTOR, &version), 0);
+	zassert_equal(version.major, 1);
+}
+
+ZTEST(fuz_secondary_version, test_offset_prefers_the_new_image)
+{
+	struct mcuboot_img_sem_ver version = {0};
+
+	put_image(0, 1U);
+	put_image(SECTOR, 3U);
+
+	zassert_equal(fuz_read_secondary_version(&slot1_area, SECTOR, &version), 0);
+	zassert_equal(version.major, 3);
+}
+
+ZTEST(fuz_secondary_version, test_offset_empty_slot_holds_no_image)
+{
+	struct mcuboot_img_sem_ver version = {.major = 7};
+
+	zassert_equal(fuz_read_secondary_version(&slot1_area, SECTOR, &version), -ENOENT);
+	zassert_equal(version.major, 7, "version left unchanged on failure");
+}
+
+ZTEST(fuz_secondary_version, test_offset_does_not_fall_back_after_a_read_error)
+{
+	struct mcuboot_img_sem_ver version = {.major = 7};
+
+	flash_area_read_fake.custom_fake = NULL;
+	flash_area_read_fake.return_val = -EIO;
+
+	zassert_equal(fuz_read_secondary_version(&slot1_area, SECTOR, &version), -EIO);
+	zassert_equal(flash_area_read_fake.call_count, 1, "not read again at the start");
+	zassert_equal(version.major, 7, "version left unchanged on failure");
 }
