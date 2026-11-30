@@ -114,7 +114,7 @@ int fuz_receive_smp_frame(const uint8_t *data, size_t len)
 	}
 
 	start = sys_get_be16(data);
-	if (start != MCUMGR_SERIAL_HDR_PKT && start != MCUMGR_SERIAL_HDR_FRAG) {
+	if ((start != MCUMGR_SERIAL_HDR_PKT) && (start != MCUMGR_SERIAL_HDR_FRAG)) {
 		return -EINVAL;
 	}
 
@@ -129,7 +129,8 @@ int fuz_receive_smp_frame(const uint8_t *data, size_t len)
 
 	memcpy(frame, data, len);
 
-	/* NULL until the packet is complete; a broken frame is dropped, and the client times out.
+	/*
+	 * NULL until the packet is complete. A broken frame is dropped, and the client times out.
 	 */
 	nb = mcumgr_serial_process_frag(&rx, frame, len);
 	if (nb != NULL) {
