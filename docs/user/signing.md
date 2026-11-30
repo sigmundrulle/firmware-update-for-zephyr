@@ -80,8 +80,11 @@ laptop as its one copy.
 * Keep the one working copy in a secrets manager, or an HSM or signing service that produces a
   signature without ever exporting the key (see *CI and the build environment* below for what that
   changes in the build).
-* If a plain file is unavoidable, encrypt it with `imgtool keygen -p` and keep the password away
-  from whoever holds the file.
+* If a plain key file is unavoidable, such as a backup copy, encrypt it with `imgtool keygen -p`
+  and keep the password secret, apart from the key file. The encrypted key file is for storage
+  only. Since imgtool asks for the password at a prompt and has no option for it, an automated
+  build, such as CI, cannot sign with it. Decrypt it to a temporary file before the build, and
+  delete that file afterwards.
 * Watch for it ending up somewhere by accident: the build step that reads it (`imgtool getpub`,
   for MCUboot's own build) only prints the public key, but a build directory that gets archived or
   attached to a bug report can still contain the PEM file itself.
