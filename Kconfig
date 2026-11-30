@@ -1,7 +1,11 @@
 menuconfig FUZ
 	bool "Firmware update for Zephyr (fuz): over SMP (mcumgr) through MCUboot"
 	depends on BOOTLOADER_MCUBOOT || ZTEST
-	depends on !MCUBOOT_BOOTLOADER_MODE_RAM_LOAD
+	# The modes with a test run, confirm and revert, and the update in slot 1.
+	depends on !BOOTLOADER_MCUBOOT || \
+		   MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET || \
+		   MCUBOOT_BOOTLOADER_MODE_SWAP_USING_MOVE || \
+		   MCUBOOT_BOOTLOADER_MODE_SWAP_SCRATCH
 	select FLASH if BOOTLOADER_MCUBOOT
 	select FLASH_MAP if BOOTLOADER_MCUBOOT
 	select STREAM_FLASH if BOOTLOADER_MCUBOOT
@@ -12,8 +16,9 @@ menuconfig FUZ
 	  MCUboot, and confirm or revert it. The application passes SMP frames to the module and
 	  reports its self-test result; see include/fuz/fuz.h.
 
-	  Needs an application built with MCUboot (west build --sysbuild). MCUboot's RAM load
-	  mode is not supported: it has no test run, confirm or revert.
+	  Needs an application built with MCUboot (west build --sysbuild) in one of its swap
+	  modes: swap using offset, swap using move or swap using scratch. The other modes
+	  are not supported.
 
 # The client must not confirm the image in slot 1 before it has run (docs/decisions.md, Who confirms
 # a new image). Zephyr defaults this to y in every swap mode; modules are read before Zephyr's
