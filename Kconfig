@@ -23,6 +23,21 @@ configdefault MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT
 
 if FUZ
 
+config FUZ_SMP
+	bool "Receive SMP frames from the product"
+	default y if BOOTLOADER_MCUBOOT
+	depends on ZEPHYR_ZCBOR_MODULE
+	select NET_BUF
+	select ZCBOR
+	select BASE64
+	select CRC
+	select MCUMGR
+	select MCUMGR_TRANSPORT_SERIAL_HAS_SMP_OVER_CONSOLE
+	help
+	  Builds in fuz's SMP transport: the product passes SMP frames from its serial port
+	  with fuz_receive_smp_frame(), and fuz writes mcumgr's responses with the function
+	  given to fuz_init(). Without it, fuz_receive_smp_frame() returns -ENOTSUP.
+
 choice FUZ_CONFIRM
 	prompt "Who confirms a new image"
 	default FUZ_CONFIRM_BY_PRODUCT
