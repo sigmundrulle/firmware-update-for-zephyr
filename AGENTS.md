@@ -142,10 +142,10 @@ flowchart LR
 - No secrets in the repository, and none are needed to build or test.
 - License: **none yet**, so all rights are reserved. The repository is public, but no one may use
   the code until a `LICENSE` is added.
+- Signing keys for MCUboot images: the product's own choice and custody, not fuz's; see
+  [docs/user/signing.md](docs/user/signing.md).
 
 > TODO: the license.
-
-> TODO: signing keys for MCUboot images (where they live and who holds them) once signing is added.
 
 > TODO: dependency scanning (none set up; dependencies are pinned in `west.yml`).
 
