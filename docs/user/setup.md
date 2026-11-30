@@ -56,6 +56,10 @@ Then run `west update`.
 * `CONFIG_MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT` left at fuz's default, `n`, so that a client
   cannot confirm an update before it has run. The build stops if the product sets it to `y`.
 
+With `CONFIG_FUZ_CONFIRM_BY_PRODUCT` (the default), the client is to be kept from confirming the running
+image before the product's self-test has passed. **This is not implemented yet:** if the product enables
+mcumgr's image management (`CONFIG_MCUMGR_GRP_IMG`), a client can confirm it at any time.
+
 ## Log level
 
 fuz logs through Zephyr's logging, as the log module `fuz`. Its level, `CONFIG_FUZ_LOG_LEVEL`, is

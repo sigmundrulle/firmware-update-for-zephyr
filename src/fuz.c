@@ -36,8 +36,9 @@ int fuz_init(fuz_write_fn write, void *user)
 		return -EALREADY;
 	}
 
-	fuz_write = write;
+	/* fuz_write last: it tells whether fuz_init() has been called. */
 	fuz_user = user;
+	fuz_write = write;
 
 	return 0;
 }

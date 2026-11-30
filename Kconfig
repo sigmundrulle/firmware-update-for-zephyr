@@ -59,6 +59,10 @@ config FUZ_CONFIRM_BY_PRODUCT
 	  client's image state writes (SMP image test and image confirm) are rejected
 	  until the running image is confirmed, so the client cannot skip the self-test.
 
+	  Not implemented yet: nothing rejects the client's image state writes, so a
+	  product with mcumgr's image management (CONFIG_MCUMGR_GRP_IMG) can be confirmed
+	  by the client before its self-test has passed.
+
 config FUZ_CONFIRM_BY_CLIENT
 	bool "Only the client"
 	help
@@ -98,6 +102,8 @@ config FUZ_RESET_READY_TIMEOUT_MS
 
 	  Keep it shorter than the client's own timeout, or the client gives up before
 	  the busy answer arrives: smpmgr waits 2 s by default (--timeout).
+
+	  Not implemented yet: this has no effect.
 
 module = FUZ
 module-str = fuz
