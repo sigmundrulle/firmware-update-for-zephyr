@@ -20,7 +20,9 @@ product's `sysbuild.conf`:
 SB_CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y
 ```
 
-`_NONE` is what a product builds with before signing is turned on; Zephyr's own default is `_RSA`.
+Zephyr's own base default for the choice is `_RSA`, but most boards' own `Kconfig.sysbuild`
+override it to `_NONE` — so `_NONE`, not `_RSA`, is what most products actually build with before
+signing is turned on.
 
 * **ECDSA P-256** and **Ed25519** both run on MCUboot's bundled TinyCrypt by default: no mbedTLS or
   other crypto library needs to be built in. Ed25519 adds a fixed 144 bytes of TLV overhead to the
