@@ -29,11 +29,11 @@ signing is turned on.
   image; ECDSA P-256 adds about 150, varying by a couple of bytes because its DER-encoded signature
   depends on the sign bit of two 256-bit integers (see `ecdsa.md` in MCUboot's own `docs/` folder).
   A product that needs the exact figure can measure it with its own tool, for example
-  `tools/check_image_size.py`. ECDSA
-  P-256 is the more established of the two in this ecosystem and the more likely to have a hardware
-  accelerator on a given MCU, since it is also the common curve for TLS; Ed25519 signing is
-  deterministic (no RNG involved), which removes a class of implementation mistakes elsewhere, but
-  is newer to MCUboot and needs its own (small, bundled) implementation either way.
+  `tools/check_image_size.py`. ECDSA P-256 is the more established of the two in this ecosystem and
+  the more likely to have a hardware accelerator on a given MCU, since it is also the common curve
+  for TLS; Ed25519 signing is deterministic (no RNG involved), which removes a class of
+  implementation mistakes elsewhere, but is newer to MCUboot and needs its own (small, bundled)
+  implementation either way.
 * **RSA**, at 2048 or 3072 bits (`BOOT_SIGNATURE_TYPE_RSA_LEN`), always needs mbedTLS built in —
   TinyCrypt has no RSA path — and costs the most flash, RAM and verify time of the three, with the
   largest TLV overhead (336 or 464 bytes).
