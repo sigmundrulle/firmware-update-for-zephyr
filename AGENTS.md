@@ -25,8 +25,8 @@ we work (branches, pull requests, review, commits, tests) is in
 - `src/` – the implementation (`fuz.c`: `fuz_init()`, `fuz_is_confirmed()` and `fuz_confirm()`;
   the other functions return "not implemented" for now).
 - `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`).
-- `docs/` – `user/` for products (setup, choosing the SMP buffer size), `contributor/` for work on
-  the module (development, contributing), and the decisions (`decisions.md`) for both.
+- `docs/` – `user/` for products (setup, the SMP buffer size, image signing), `contributor/` for
+  work on the module (development, contributing), and the decisions (`decisions.md`) for both.
 - `west.yml`, `tools/` – the west workspace for developing the module on its own; not used by a
   product.
 - `.github/workflows/` – CI.
@@ -144,10 +144,10 @@ flowchart LR
 - No secrets in the repository, and none are needed to build or test.
 - License: **none yet**, so all rights are reserved. The repository is public, but no one may use
   the code until a `LICENSE` is added.
+- Signing keys for MCUboot images: the product's own choice and custody, not fuz's; see
+  [docs/user/signing.md](docs/user/signing.md).
 
 > TODO: the license.
-
-> TODO: signing keys for MCUboot images (where they live and who holds them) once signing is added.
 
 > TODO: dependency scanning (none set up; dependencies are pinned in `west.yml`).
 
@@ -187,6 +187,8 @@ What a product can set or connect to change how the module works.
 - [README.md](README.md) – what the module is, and the folder layout.
 - [docs/user/setup.md](docs/user/setup.md) – adding the module to a product.
 - [docs/user/smp-buffer.md](docs/user/smp-buffer.md) – choosing the SMP buffer size.
+- [docs/user/signing.md](docs/user/signing.md) – choosing a signature type, the key and the
+  board-check TLV.
 - [docs/contributor/development.md](docs/contributor/development.md) – building and testing the
   module on its own.
 - [docs/contributor/contributing.md](docs/contributor/contributing.md) – branches, pull requests,

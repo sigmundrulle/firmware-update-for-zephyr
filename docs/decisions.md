@@ -31,7 +31,7 @@ and talks to the module through the C API.
 | The SMP transport on the product's serial port, shared with the product's text commands | Its serial driver separates SMP frames from text and passes the frames to the module |
 | Writing SMP responses through a write function the product gives at startup | Writing the responses on its serial port |
 | A reset hook with a handshake: "restart requested", then "app ready", with a time limit | An orderly shutdown before the restart, then "ready" |
-| Checking that a received image is for the right board (board target in a TLV), erasing it if not | – |
+| Checking that a received image is for the right board (board target in a TLV), erasing it if not; how the TLV fits the signing chain is documented in [signing](user/signing.md) | – |
 | Kconfig defaults for mcumgr (progressive erase, hash, size checks) | – |
 | Confirm or revert as chosen in Kconfig (see *Who confirms a new image*): after the self-test result the product reports, by the client, or at startup; rejecting the client's confirm while the product's self-test runs; restarting without confirm after a time limit | The self-test, and reporting its result |
 | Reading MCUboot's state: running version, confirmed or not, the image in the second slot | Showing it, if the product wants to |
@@ -49,3 +49,5 @@ version.
 - The size of the buffer for SMP responses.
 - Whether SMP image state read shows the previous image after a confirmed swap (mcumgr looks only where
   Zephyr places it; see *The image in slot 1*). Not checked on a board.
+- A check at build time that the signed image fits where MCUboot needs it, moved from P02 into fuz
+  (#32).

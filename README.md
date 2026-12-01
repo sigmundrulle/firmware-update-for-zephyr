@@ -47,6 +47,8 @@ For products (`docs/user/`):
 * [Setup](docs/user/setup.md): adding the module to a product
 * [SMP buffer size](docs/user/smp-buffer.md): how the buffer size affects upload time, RAM and the
   serial port
+* [Image signing](docs/user/signing.md): choosing a signature type, generating and storing the
+  key, and how it flows through the build
 
 For work on the module (`docs/contributor/`):
 
