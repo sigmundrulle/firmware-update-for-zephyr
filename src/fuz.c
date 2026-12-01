@@ -64,14 +64,32 @@ int fuz_init(fuz_write_fn write, void *user)
 	return 0;
 }
 
+bool fuz_is_initialized(void)
+{
+	return fuz_write != NULL;
+}
+
+int fuz_write_out(const uint8_t *data, size_t len)
+{
+	if (!fuz_is_initialized()) {
+		return -EPERM;
+	}
+
+	return fuz_write(data, len, fuz_user);
+}
+
+#if !defined(CONFIG_FUZ_SMP)
+
+/* With CONFIG_FUZ_SMP, smp.c has the real one. */
 int fuz_receive_smp_frame(const uint8_t *data, size_t len)
 {
-	/* Not implemented yet: SMP transport. */
 	ARG_UNUSED(data);
 	ARG_UNUSED(len);
 
 	return -ENOTSUP;
 }
+
+#endif /* !CONFIG_FUZ_SMP */
 
 bool fuz_is_restart_requested(void)
 {

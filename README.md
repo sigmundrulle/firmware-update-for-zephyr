@@ -20,8 +20,9 @@ it to its build and enables it with `CONFIG_FUZ=y`.
 new image and the time limits exist. Implemented: `fuz_init()`, `fuz_is_confirmed()`,
 `fuz_confirm()`, `fuz_revert()`, `fuz_get_running_version()`, `fuz_get_secondary_version()` and
 `fuz_is_secondary_pending()`, confirming at startup with `CONFIG_FUZ_CONFIRM_AT_BOOT`, and the
-client cannot confirm an update before it has run. The other functions return "not implemented", so
-the module cannot update a product yet.
+client cannot confirm an update before it has run. SMP frames are received and answered
+(`fuz_receive_smp_frame()`, with `CONFIG_FUZ_SMP`). The other functions return "not implemented",
+and fuz does not turn on mcumgr's image upload yet, so the module cannot update a product.
 
 ## Architecture
 

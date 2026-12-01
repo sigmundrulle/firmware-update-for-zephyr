@@ -17,14 +17,16 @@ we work (branches, pull requests, review, commits, tests) is in
 
 - `zephyr/module.yml` – tells Zephyr where the module's CMake and Kconfig are (module name
   `fuz`).
-- `Kconfig` – `CONFIG_FUZ`, who confirms a new image, the time limits and the module's log level,
-  and fuz's default for an mcumgr option.
+- `Kconfig` – `CONFIG_FUZ`, the SMP transport, who confirms a new image, the time limits and the
+  module's log level, and fuz's default for an mcumgr option.
 - `CMakeLists.txt` – builds `src/` into the application and adds `include/` when
   `CONFIG_FUZ=y`.
 - `include/fuz/` – the public C API (`fuz.h`).
-- `src/` – the implementation (`fuz.c`: `fuz_init()`, `fuz_is_confirmed()` and `fuz_confirm()`;
-  the other functions return "not implemented" for now).
-- `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`).
+- `src/` – the implementation: `fuz.c` (setup and MCUboot's state), `smp.c` (the SMP transport,
+  built with `CONFIG_FUZ_SMP`) and `fuz_internal.h` (what they share; not part of the C API). What
+  is implemented so far is under *Architecture Notes*.
+- `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`,
+  `tests/smp/`).
 - `docs/` – `user/` for products (setup, the SMP buffer size, image signing), `contributor/` for
   work on the module (development, contributing), and the decisions (`decisions.md`) for both.
 - `west.yml`, `tools/` – the west workspace for developing the module on its own; not used by a
@@ -115,8 +117,10 @@ flowchart LR
   with a restart (`fuz_revert()`), reading the running image's version from its header
   (`fuz_get_running_version()`), the version of a complete image in slot 1
   (`fuz_get_secondary_version()`), whether a new image waits in slot 1
-  (`fuz_is_secondary_pending()`), and the Kconfig default that stops the client from confirming
-  slot 1 before it has run.
+  (`fuz_is_secondary_pending()`), the Kconfig default that stops the client from confirming slot 1
+  before it has run, and the SMP transport (`CONFIG_FUZ_SMP`): `fuz_receive_smp_frame()` passes
+  complete packets to mcumgr's thread, which writes the responses with the product's function, one
+  frame per call.
 
 ## Testing Strategy
 
@@ -131,6 +135,9 @@ flowchart LR
   `src/test_confirm.c`, `src/test_pending.c`, `src/test_revert.c`, `src/test_version.c`). A function
   not implemented yet is checked in `test_stubs`; when it is implemented, its line goes and it gets
   a test of its own. The build fails if Zephyr does not find the module (`undefined symbol FUZ`).
+- `tests/smp/`: the SMP transport with the real mcumgr (its os echo), no fakes. `src/client.c` is a
+  small SMP client that makes requests and checks the responses; `src/test_smp.c` has the suite.
+  `fuz_init()` succeeds once per program, so what comes before it is tried in the suite's setup.
 - CI (`.github/workflows/ci.yml`), on every push, two jobs: `format-check` runs
   `tools/clang-format/check.sh`; `tests` runs `tools/setup.sh`, then `west twister -T tests -p
   native_sim --outdir twister-out --inline-logs`, and uploads the report `twister-out/twister.xml`
@@ -174,13 +181,13 @@ What a product can set or connect to change how the module works.
 | Hook | Where | Effect |
 |---|---|---|
 | `CONFIG_FUZ` | `Kconfig` | Builds the module into the application |
+| `CONFIG_FUZ_SMP` | `Kconfig` | Builds in the SMP transport; on by default with MCUboot |
+| `fuz_init()`'s write function | `include/fuz/fuz.h` (`fuz_write_fn`) | Where fuz writes SMP responses |
 | `CONFIG_FUZ_LOG_LEVEL` | `Kconfig` (Zephyr's log template) | The module's log level; *Default* follows `CONFIG_LOG_DEFAULT_LEVEL` (see `docs/user/setup.md`) |
 | `CONFIG_FUZ_CONFIRM_AT_BOOT`, `_BY_PRODUCT`, `_BY_CLIENT`, `_BY_ANY` | `Kconfig` (a choice) | Who confirms a new image (see `docs/decisions.md`) |
 | `CONFIG_FUZ_CONFIRM_TIMEOUT_MS` | `Kconfig` | Restart without confirm, so MCUboot reverts, if nothing confirms in time |
 | `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` | `Kconfig` | The product's time to get ready for a restart |
 | `ZEPHYR_EXTRA_MODULES` | The product's `CMakeLists.txt` | How a product finds the module as a git submodule |
-
-> TODO: the C API hooks (the write function given to `fuz_init()`), once implemented.
 
 ## Further Reading
 
