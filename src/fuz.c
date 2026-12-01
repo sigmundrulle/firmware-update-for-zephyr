@@ -14,6 +14,7 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 
+#include <bootutil/bootutil_public.h>
 #include <bootutil/image.h>
 
 #include "fuz/fuz.h"
@@ -56,8 +57,9 @@ int fuz_init(fuz_write_fn write, void *user)
 		return -EALREADY;
 	}
 
-	fuz_write = write;
+	/* fuz_write last: it tells whether fuz_init() has been called. */
 	fuz_user = user;
+	fuz_write = write;
 
 	return 0;
 }
@@ -88,25 +90,37 @@ bool fuz_is_confirmed(void)
 	return boot_is_img_confirmed();
 }
 
-#if defined(CONFIG_FUZ_CONFIRM_AT_BOOT)
-
-static int fuz_confirm_at_boot(void)
+/* Returns 0, -EALREADY, or -EIO if the confirmation could not be written. */
+static int confirm_running_image(void)
 {
 	int rc;
 
 	if (fuz_is_confirmed()) {
-		return 0;
+		return -EALREADY;
 	}
 
 	rc = boot_write_img_confirmed();
 	if (rc != 0) {
+		/*
+		 * Not passed on: Zephyr documents a negative errno, but it can be one of MCUboot's
+		 * own codes, which are positive (BOOT_EFLASH is 1), or -1, the same as -EPERM.
+		 */
 		LOG_ERR("Could not confirm the running image: %d", rc);
-		return rc;
+		return -EIO;
 	}
 
 	LOG_INF("Running image confirmed");
 
 	return 0;
+}
+
+#if defined(CONFIG_FUZ_CONFIRM_AT_BOOT)
+
+static int fuz_confirm_at_boot(void)
+{
+	int rc = confirm_running_image();
+
+	return (rc == -EALREADY) ? 0 : rc;
 }
 
 SYS_INIT(fuz_confirm_at_boot, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
@@ -125,13 +139,8 @@ int fuz_confirm(void)
 	 * With CONFIG_FUZ_CONFIRM_AT_BOOT, fuz_confirm_at_boot() has confirmed already, so this
 	 * returns -EALREADY; if that write failed, this tries again.
 	 */
-	if (fuz_is_confirmed()) {
-		return -EALREADY;
-	}
-
-	rc = boot_write_img_confirmed();
+	rc = confirm_running_image();
 	if (rc != 0) {
-		LOG_ERR("Could not confirm the running image: %d", rc);
 		return rc;
 	}
 
@@ -139,18 +148,43 @@ int fuz_confirm(void)
 	 * Not implemented yet: stopping the CONFIG_FUZ_CONFIRM_TIMEOUT_MS time limit. Only after a
 	 * successful write, so that MCUboot still goes back if the write failed.
 	 */
-	LOG_INF("Running image confirmed");
-
 	return 0;
 }
 
 int fuz_revert(void)
 {
+	int swap_type;
+
 	if (fuz_is_confirmed()) {
 		return -EALREADY;
 	}
 
-	LOG_INF("Restarting without confirming, MCUboot goes back to the previous image");
+	/*
+	 * Not confirmed is not enough: an image flashed with imgtool's --pad, or a trailer that
+	 * could not be read, is not confirmed either, and a restart would start the same image
+	 * again.
+	 */
+	swap_type = mcuboot_swap_type();
+
+	switch (swap_type) {
+	case BOOT_SWAP_TYPE_REVERT:
+	/* The client has marked the image in slot 1, so MCUboot starts that one instead. */
+	case BOOT_SWAP_TYPE_TEST:
+	case BOOT_SWAP_TYPE_PERM:
+		break;
+	case BOOT_SWAP_TYPE_NONE:
+		LOG_ERR("Cannot revert: MCUboot has no image to go back to");
+		return -ENOENT;
+	case BOOT_SWAP_TYPE_FAIL:
+		LOG_ERR("Cannot revert: MCUboot says that the image to start is not valid");
+		return -EIO;
+	case BOOT_SWAP_TYPE_PANIC:
+	default:
+		LOG_ERR("Cannot revert: could not read MCUboot's swap state: %d", swap_type);
+		return -EIO;
+	}
+
+	LOG_INF("Restarting without confirming, MCUboot starts the image in slot 1");
 	/* Deferred logging would lose the line above at the restart: write it out now. */
 	LOG_PANIC();
 
@@ -327,8 +361,12 @@ int fuz_is_secondary_pending(void)
 	 */
 	case BOOT_SWAP_TYPE_REVERT:
 		return 0;
+	case BOOT_SWAP_TYPE_FAIL:
+		LOG_ERR("MCUboot says that the image to start is not valid");
+		return -EIO;
+	/* 0xff, not an errno: a trailer could not be read. */
+	case BOOT_SWAP_TYPE_PANIC:
 	default:
-		/* BOOT_SWAP_TYPE_PANIC (0xff, not an errno): a trailer could not be read. */
 		LOG_ERR("Could not read MCUboot's swap state: %d", swap_type);
 		return -EIO;
 	}

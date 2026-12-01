@@ -114,7 +114,7 @@ bool fuz_is_confirmed(void);
  * @retval 0 Success.
  * @retval -EALREADY The running image is already confirmed.
  * @retval -EPERM CONFIG_FUZ_CONFIRM_BY_CLIENT is selected, so only the client may confirm.
- * @retval -errno Other negative errno if the confirmation could not be written to flash.
+ * @retval -EIO The confirmation could not be written to flash.
  */
 int fuz_confirm(void);
 
@@ -124,9 +124,14 @@ int fuz_confirm(void);
  * Call it when the product's self-test after an update has failed. Shut down in an orderly way
  * first, as before fuz_set_ready_for_restart(). Allowed in every confirm mode.
  *
- * Does not return if the running image is not confirmed: the board restarts.
+ * Restarts only if MCUboot will start the image in slot 1: normally the previous image, or the one
+ * the client has marked with SMP image test or confirm. Does not return then: the board restarts.
  *
  * @retval -EALREADY The running image is already confirmed, so there is nothing to go back to.
+ * @retval -ENOENT The running image is not confirmed, but MCUboot has no image to go back to, for
+ *         example when the image was flashed with a trailer (imgtool --pad). Nothing is restarted.
+ * @retval -EIO MCUboot's swap state could not be read, or the image to start is not valid. Nothing
+ *         is restarted.
  */
 int fuz_revert(void);
 
@@ -171,7 +176,7 @@ int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version);
  *
  * @retval 1 A swap is pending.
  * @retval 0 No swap is pending.
- * @retval -EIO MCUboot's swap state could not be read.
+ * @retval -EIO MCUboot's swap state could not be read, or the image to start is not valid.
  */
 int fuz_is_secondary_pending(void);
 
