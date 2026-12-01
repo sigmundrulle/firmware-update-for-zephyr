@@ -23,9 +23,12 @@ extern "C" {
  * a newline. Write it in one piece, so that the product's own text cannot end up inside it. @p data
  * is only valid during the call.
  *
- * It must not block for long: mcumgr handles no other request meanwhile. It may run while the
- * product writes to the same port, so the product has to keep the two apart, for example with an
- * output buffer.
+ * Return well within the client's timeout (smpmgr: 2 s by default, for the whole response): mcumgr
+ * handles no other request meanwhile. Writing out a whole frame takes about 11 ms at 115200 baud.
+ * The frame may also be copied to an output buffer and written out after the return.
+ *
+ * It may run while the product writes to the same port, so the product has to keep the two apart,
+ * for example with that buffer.
  *
  * If it fails, fuz leaves out the rest of the response and sends no error response: the request may
  * have been carried out. The client times out and can send it again.
@@ -55,9 +58,9 @@ int fuz_init(fuz_write_fn write, void *user);
 /**
  * @brief Pass one SMP frame from the product's serial port to fuz.
  *
- * Call it for each received frame, that is a line starting with 0x06 0x09 (first frame of an SMP
- * packet) or 0x04 0x14 (continuation); the newline at the end may be included or left out. At most
- * 128 bytes. fuz copies the frame, so @p data is only needed during the call.
+ * Call it for each received SMP frame, that is a line starting with 0x06 0x09 (first frame of an
+ * SMP packet) or 0x04 0x14 (continuation); the newline at the end may be included or left out. At
+ * most 128 bytes. fuz copies the frame, so @p data is only needed during the call.
  *
  * Always call it from the same thread, not from an interrupt: fuz keeps the packet between calls.
  * Does not block. Once the whole SMP packet has arrived, mcumgr's thread handles it and the

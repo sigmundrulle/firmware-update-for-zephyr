@@ -62,8 +62,9 @@ mcumgr's image management (`CONFIG_MCUMGR_GRP_IMG`), a client can confirm it at 
 
 ## SMP frames
 
-With MCUboot, fuz builds in its SMP transport (`CONFIG_FUZ_SMP=y`). Set it to `n` to use fuz without
-SMP; `fuz_receive_smp_frame()` then returns `-ENOTSUP`.
+With MCUboot, fuz builds in its SMP transport (`CONFIG_FUZ_SMP=y`). Set it to `n` if the product
+receives SMP in another way, for example with one of Zephyr's own transports;
+`fuz_receive_smp_frame()` then returns `-ENOTSUP`, and the rest of fuz works as before.
 
 The product does two things (see `fuz_write_fn` and `fuz_receive_smp_frame()` in
 `include/fuz/fuz.h` for threads and errors):

@@ -1,5 +1,17 @@
 /**
  * @file fuz's SMP transport: frames in from the product, mcumgr's responses out to it.
+ *
+ * An SMP packet, a request or a response, is sent as one or more frames. A frame is one line on the
+ * serial port: two start bytes, base64 and a newline.
+ *
+ * In, in the product's thread: the product calls fuz_receive_smp_frame() for each frame.
+ * mcumgr_serial_process_frag() decodes it and puts the packet together in a net_buf (a buffer from
+ * a fixed pool). When the packet is whole, smp_rx_req() queues it for mcumgr, and the product's
+ * thread goes on.
+ *
+ * Out, in mcumgr's thread: mcumgr carries out the command and calls smp_output() with the response.
+ * mcumgr_serial_tx_pkt() makes frames of it and calls collect_frame() with a few bytes at a time;
+ * collect_frame() gives the product one whole frame at a time, through fuz_write_out().
  */
 #include <errno.h>
 #include <string.h>
@@ -23,6 +35,9 @@ LOG_MODULE_DECLARE(fuz, CONFIG_FUZ_LOG_LEVEL);
 /* The longest frame accepted, the newline included: the same as Zephyr's UART transport. */
 #define FUZ_RX_FRAME_SIZE 128U
 
+BUILD_ASSERT(FUZ_RX_FRAME_SIZE >= MCUMGR_SERIAL_MAX_FRAME,
+	     "fuz: the longest frame a client may send must be accepted");
+
 /* The response frame being put together; only mcumgr's thread uses it. */
 static uint8_t tx_frame[MCUMGR_SERIAL_MAX_FRAME];
 static size_t tx_len;
@@ -42,6 +57,7 @@ static int collect_frame(const void *data, int len)
 	memcpy(&tx_frame[tx_len], data, len);
 	tx_len += len;
 
+	/* The frame is not whole yet: the rest of it comes in the next calls. */
 	if (tx_frame[tx_len - 1] != '\n') {
 		return 0;
 	}
@@ -71,6 +87,7 @@ static int smp_output(struct net_buf *nb)
 	return 0;
 }
 
+/* How mcumgr reaches us: it calls output with each response to a packet given to smp_rx_req(). */
 static struct smp_transport transport = {
 	.functions =
 		{
@@ -121,7 +138,8 @@ int fuz_receive_smp_frame(const uint8_t *data, size_t len)
 	memcpy(frame, data, len);
 
 	/*
-	 * NULL until the packet is complete. A broken frame is dropped, and the client times out.
+	 * NULL until the packet is complete; rx then keeps what has come so far, until the next
+	 * call. NULL also for a broken frame, which is dropped: the client times out.
 	 */
 	nb = mcumgr_serial_process_frag(&rx, frame, len);
 	if (nb != NULL) {
