@@ -50,10 +50,15 @@ Then run `west update`.
 
 * Zephyr v4.4.2 (the version the module is tested with).
 * The modules `mcuboot` and `zcbor` in the product's workspace.
-* An application built with MCUboot (`west build --sysbuild`). MCUboot's RAM load mode is not
-  supported: it has no test run, confirm or revert.
+* An application built with MCUboot (`west build --sysbuild`) in one of its swap modes: swap using
+  offset (the one tested on boards), swap using move or swap using scratch. In the other modes,
+  Kconfig warns that `FUZ` got the value `n`, and the application is built without fuz.
 * `CONFIG_MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT` left at fuz's default, `n`, so that a client
   cannot confirm an update before it has run. The build stops if the product sets it to `y`.
+
+With `CONFIG_FUZ_CONFIRM_BY_PRODUCT` (the default), the client is to be kept from confirming the running
+image before the product's self-test has passed. **This is not implemented yet:** if the product enables
+mcumgr's image management (`CONFIG_MCUMGR_GRP_IMG`), a client can confirm it at any time.
 
 ## SMP frames
 

@@ -8,12 +8,32 @@
 #include <zephyr/init.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/logging/log_ctrl.h>
+#include <zephyr/storage/flash_map.h>
+#include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/reboot.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 
+#include <bootutil/bootutil_public.h>
+#include <bootutil/image.h>
+
 #include "fuz/fuz.h"
 #include "fuz_internal.h"
+
+/* The hash TLV MCUboot checks, as mcumgr's image management chooses it. */
+#if defined(CONFIG_MCUBOOT_BOOTLOADER_USES_SHA512)
+#define FUZ_TLV_SHA     IMAGE_TLV_SHA512
+#define FUZ_TLV_SHA_LEN 64U
+#else
+#define FUZ_TLV_SHA     IMAGE_TLV_SHA256
+#define FUZ_TLV_SHA_LEN 32U
+#endif
+
+/* A TLV type in erased flash: the TLV area ends here. */
+#define FUZ_TLV_ERASED 0xffffU
+
+/* The flash area of slot 1. */
+#define FUZ_SLOT1_ID PARTITION_ID(slot1_partition)
 
 LOG_MODULE_REGISTER(fuz, CONFIG_FUZ_LOG_LEVEL);
 
@@ -37,8 +57,9 @@ int fuz_init(fuz_write_fn write, void *user)
 		return -EALREADY;
 	}
 
-	fuz_write = write;
+	/* fuz_write last: it tells whether fuz_init() has been called. */
 	fuz_user = user;
+	fuz_write = write;
 
 	return 0;
 }
@@ -87,25 +108,37 @@ bool fuz_is_confirmed(void)
 	return boot_is_img_confirmed();
 }
 
-#if defined(CONFIG_FUZ_CONFIRM_AT_BOOT)
-
-static int fuz_confirm_at_boot(void)
+/* Returns 0, -EALREADY, or -EIO if the confirmation could not be written. */
+static int confirm_running_image(void)
 {
 	int rc;
 
 	if (fuz_is_confirmed()) {
-		return 0;
+		return -EALREADY;
 	}
 
 	rc = boot_write_img_confirmed();
 	if (rc != 0) {
+		/*
+		 * Not passed on: Zephyr documents a negative errno, but it can be one of MCUboot's
+		 * own codes, which are positive (BOOT_EFLASH is 1), or -1, the same as -EPERM.
+		 */
 		LOG_ERR("Could not confirm the running image: %d", rc);
-		return rc;
+		return -EIO;
 	}
 
 	LOG_INF("Running image confirmed");
 
 	return 0;
+}
+
+#if defined(CONFIG_FUZ_CONFIRM_AT_BOOT)
+
+static int fuz_confirm_at_boot(void)
+{
+	int rc = confirm_running_image();
+
+	return (rc == -EALREADY) ? 0 : rc;
 }
 
 SYS_INIT(fuz_confirm_at_boot, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
@@ -124,13 +157,8 @@ int fuz_confirm(void)
 	 * With CONFIG_FUZ_CONFIRM_AT_BOOT, fuz_confirm_at_boot() has confirmed already, so this
 	 * returns -EALREADY; if that write failed, this tries again.
 	 */
-	if (fuz_is_confirmed()) {
-		return -EALREADY;
-	}
-
-	rc = boot_write_img_confirmed();
+	rc = confirm_running_image();
 	if (rc != 0) {
-		LOG_ERR("Could not confirm the running image: %d", rc);
 		return rc;
 	}
 
@@ -138,18 +166,43 @@ int fuz_confirm(void)
 	 * Not implemented yet: stopping the CONFIG_FUZ_CONFIRM_TIMEOUT_MS time limit. Only after a
 	 * successful write, so that MCUboot still goes back if the write failed.
 	 */
-	LOG_INF("Running image confirmed");
-
 	return 0;
 }
 
 int fuz_revert(void)
 {
+	int swap_type;
+
 	if (fuz_is_confirmed()) {
 		return -EALREADY;
 	}
 
-	LOG_INF("Restarting without confirming, MCUboot goes back to the previous image");
+	/*
+	 * Not confirmed is not enough: an image flashed with imgtool's --pad, or a trailer that
+	 * could not be read, is not confirmed either, and a restart would start the same image
+	 * again.
+	 */
+	swap_type = mcuboot_swap_type();
+
+	switch (swap_type) {
+	case BOOT_SWAP_TYPE_REVERT:
+	/* The client has marked the image in slot 1, so MCUboot starts that one instead. */
+	case BOOT_SWAP_TYPE_TEST:
+	case BOOT_SWAP_TYPE_PERM:
+		break;
+	case BOOT_SWAP_TYPE_NONE:
+		LOG_ERR("Cannot revert: MCUboot has no image to go back to");
+		return -ENOENT;
+	case BOOT_SWAP_TYPE_FAIL:
+		LOG_ERR("Cannot revert: MCUboot says that the image to start is not valid");
+		return -EIO;
+	case BOOT_SWAP_TYPE_PANIC:
+	default:
+		LOG_ERR("Cannot revert: could not read MCUboot's swap state: %d", swap_type);
+		return -EIO;
+	}
+
+	LOG_INF("Restarting without confirming, MCUboot starts the image in slot 1");
 	/* Deferred logging would lose the line above at the restart: write it out now. */
 	LOG_PANIC();
 
@@ -177,12 +230,138 @@ int fuz_get_running_version(struct mcuboot_img_sem_ver *version)
 	return 0;
 }
 
+/*
+ * Read the version of the image that starts at off in fa, if the image is complete: a header, the
+ * TLV area after the code and exactly one hash TLV, the same check as mcumgr's
+ * img_mgmt_read_info(). A half-written upload has no TLVs yet, since they come last.
+ *
+ * Returns 0, -ENOENT if no complete image starts at off, or the flash read's error. version is
+ * written only on success.
+ */
+static int read_version_at(const struct flash_area *fa, off_t off,
+			   struct mcuboot_img_sem_ver *version)
+{
+	struct image_header header;
+	struct image_tlv_info info;
+	struct image_tlv tlv;
+	off_t tlv_off;
+	off_t tlv_end;
+	int hashes = 0;
+	int rc;
+
+	rc = flash_area_read(fa, off, &header, sizeof(header));
+	if (rc != 0) {
+		return rc;
+	}
+
+	if (sys_le32_to_cpu(header.ih_magic) != IMAGE_MAGIC) {
+		return -ENOENT;
+	}
+
+	/* The TLV areas follow the code: the protected one, if there is one, then the hash's. */
+	tlv_off = off + sys_le16_to_cpu(header.ih_hdr_size) + sys_le32_to_cpu(header.ih_img_size);
+	if (tlv_off + (off_t)sizeof(info) > (off_t)fa->fa_size) {
+		return -ENOENT;
+	}
+
+	rc = flash_area_read(fa, tlv_off, &info, sizeof(info));
+	if (rc != 0) {
+		return rc;
+	}
+
+	if (sys_le16_to_cpu(info.it_magic) == IMAGE_TLV_PROT_INFO_MAGIC) {
+		/* it_tlv_tot includes this header. */
+		tlv_off += sys_le16_to_cpu(info.it_tlv_tot);
+		if (tlv_off + (off_t)sizeof(info) > (off_t)fa->fa_size) {
+			return -ENOENT;
+		}
+
+		rc = flash_area_read(fa, tlv_off, &info, sizeof(info));
+		if (rc != 0) {
+			return rc;
+		}
+	}
+
+	if (sys_le16_to_cpu(info.it_magic) != IMAGE_TLV_INFO_MAGIC) {
+		return -ENOENT;
+	}
+
+	tlv_end = MIN(tlv_off + (off_t)sys_le16_to_cpu(info.it_tlv_tot), (off_t)fa->fa_size);
+	tlv_off += sizeof(info);
+
+	while (tlv_off + (off_t)sizeof(tlv) <= tlv_end) {
+		rc = flash_area_read(fa, tlv_off, &tlv, sizeof(tlv));
+		if (rc != 0) {
+			return rc;
+		}
+
+		if (sys_le16_to_cpu(tlv.it_type) == FUZ_TLV_ERASED) {
+			return -ENOENT;
+		}
+
+		if (sys_le16_to_cpu(tlv.it_type) == FUZ_TLV_SHA &&
+		    sys_le16_to_cpu(tlv.it_len) == FUZ_TLV_SHA_LEN) {
+			hashes++;
+		}
+
+		tlv_off += sizeof(tlv) + sys_le16_to_cpu(tlv.it_len);
+	}
+
+	if (hashes != 1) {
+		return -ENOENT;
+	}
+
+	version->major = header.ih_ver.iv_major;
+	version->minor = header.ih_ver.iv_minor;
+	version->revision = sys_le16_to_cpu(header.ih_ver.iv_revision);
+	version->build_num = sys_le32_to_cpu(header.ih_ver.iv_build_num);
+
+	return 0;
+}
+
+int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
+			       struct mcuboot_img_sem_ver *version)
+{
+	int rc = read_version_at(fa, start, version);
+
+	/* After a confirmed swap, the previous image is at the start, where Zephyr doesn't look. */
+	if (rc == -ENOENT && start != 0) {
+		rc = read_version_at(fa, 0, version);
+	}
+
+	return rc;
+}
+
 int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
 {
-	/* Not implemented yet: read the image header in slot 1, one sector in or at its start. */
-	ARG_UNUSED(version);
+	const struct flash_area *fa;
+	off_t start;
+	int rc;
 
-	return -ENOTSUP;
+	if (version == NULL) {
+		return -EINVAL;
+	}
+
+	rc = flash_area_open(FUZ_SLOT1_ID, &fa);
+	if (rc != 0) {
+		LOG_ERR("Could not open slot 1: %d", rc);
+		return rc;
+	}
+
+	/*
+	 * Where Zephyr places the image: with swap using offset, one sector in before a swap and at
+	 * the start while the previous image waits to be swapped back; elsewhere at the start.
+	 */
+	start = (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID);
+	rc = fuz_read_secondary_version(fa, start, version);
+
+	flash_area_close(fa);
+
+	if (rc != 0 && rc != -ENOENT) {
+		LOG_ERR("Could not read slot 1: %d", rc);
+	}
+
+	return rc;
 }
 
 int fuz_is_secondary_pending(void)
@@ -200,8 +379,12 @@ int fuz_is_secondary_pending(void)
 	 */
 	case BOOT_SWAP_TYPE_REVERT:
 		return 0;
+	case BOOT_SWAP_TYPE_FAIL:
+		LOG_ERR("MCUboot says that the image to start is not valid");
+		return -EIO;
+	/* 0xff, not an errno: a trailer could not be read. */
+	case BOOT_SWAP_TYPE_PANIC:
 	default:
-		/* BOOT_SWAP_TYPE_PANIC (0xff, not an errno): a trailer could not be read. */
 		LOG_ERR("Could not read MCUboot's swap state: %d", swap_type);
 		return -EIO;
 	}

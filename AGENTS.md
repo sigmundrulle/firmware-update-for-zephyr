@@ -27,8 +27,8 @@ we work (branches, pull requests, review, commits, tests) is in
   is implemented so far is under *Architecture Notes*.
 - `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`,
   `tests/smp/`).
-- `docs/` – `user/` for products (setup, choosing the SMP buffer size), `contributor/` for work on
-  the module (development, contributing), and the decisions (`decisions.md`) for both.
+- `docs/` – `user/` for products (setup, the SMP buffer size, image signing), `contributor/` for
+  work on the module (development, contributing), and the decisions (`decisions.md`) for both.
 - `west.yml`, `tools/` – the west workspace for developing the module on its own; not used by a
   product.
 - `.github/workflows/` – CI.
@@ -115,19 +115,21 @@ flowchart LR
   (`fuz_init()`), reading whether the image is confirmed, confirming it (`fuz_confirm()`),
   confirming it at startup (`CONFIG_FUZ_CONFIRM_AT_BOOT`, a `SYS_INIT` in `src/fuz.c`), reverting it
   with a restart (`fuz_revert()`), reading the running image's version from its header
-  (`fuz_get_running_version()`), whether a new image waits in slot 1 (`fuz_is_secondary_pending()`),
-  the Kconfig default that stops the client from confirming slot 1 before it has run, and the SMP
-  transport (`CONFIG_FUZ_SMP`): `fuz_receive_smp_frame()` passes complete packets to mcumgr's
-  thread, which writes the responses with the product's function, one frame per call.
+  (`fuz_get_running_version()`), the version of a complete image in slot 1
+  (`fuz_get_secondary_version()`), whether a new image waits in slot 1
+  (`fuz_is_secondary_pending()`), the Kconfig default that stops the client from confirming slot 1
+  before it has run, and the SMP transport (`CONFIG_FUZ_SMP`): `fuz_receive_smp_frame()` passes
+  complete packets to mcumgr's thread, which writes the responses with the product's function, one
+  frame per call.
 
 ## Testing Strategy
 
 - Framework: Zephyr's Ztest, one app per folder in `tests/`, run by Twister on `native_sim` (Zephyr
   built as a Linux program) with the host's gcc. No board or Zephyr SDK is needed.
 - `tests/api/`: the C API on `native_sim`, once per confirm mode and with the time limits set
-  (`testcase.yaml`), so each Kconfig combination builds. The MCUboot functions and `sys_reboot()`
-  fuz calls are FFF fakes (`src/fakes.h`, `src/fakes.c`; native_sim has no MCUboot, and the
-  `sys_reboot()` fake `longjmp()`s back to the test, since `sys_reboot()` never returns), reset
+  (`testcase.yaml`), so each Kconfig combination builds. The MCUboot, flash map and `sys_reboot()`
+  functions fuz calls are FFF fakes (`src/fakes.h`, `src/fakes.c`; native_sim has no MCUboot, and
+  the `sys_reboot()` fake `longjmp()`s back to the test, since `sys_reboot()` never returns), reset
   before every test by a `ZTEST_RULE` in `src/fakes.c` (the calls fuz made at startup are saved
   there first, in `startup_*_calls`); one file and one test suite per area (`src/test_api.c`,
   `src/test_confirm.c`, `src/test_pending.c`, `src/test_revert.c`, `src/test_version.c`). A function
@@ -149,10 +151,10 @@ flowchart LR
 - No secrets in the repository, and none are needed to build or test.
 - License: **none yet**, so all rights are reserved. The repository is public, but no one may use
   the code until a `LICENSE` is added.
+- Signing keys for MCUboot images: the product's own choice and custody, not fuz's; see
+  [docs/user/signing.md](docs/user/signing.md).
 
 > TODO: the license.
-
-> TODO: signing keys for MCUboot images (where they live and who holds them) once signing is added.
 
 > TODO: dependency scanning (none set up; dependencies are pinned in `west.yml`).
 
@@ -192,6 +194,8 @@ What a product can set or connect to change how the module works.
 - [README.md](README.md) – what the module is, and the folder layout.
 - [docs/user/setup.md](docs/user/setup.md) – adding the module to a product.
 - [docs/user/smp-buffer.md](docs/user/smp-buffer.md) – choosing the SMP buffer size.
+- [docs/user/signing.md](docs/user/signing.md) – choosing a signature type, the key and the
+  board-check TLV.
 - [docs/contributor/development.md](docs/contributor/development.md) – building and testing the
   module on its own.
 - [docs/contributor/contributing.md](docs/contributor/contributing.md) – branches, pull requests,
