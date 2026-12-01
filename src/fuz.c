@@ -194,7 +194,9 @@ int fuz_confirm(void)
 
 int fuz_revert(void)
 {
+	struct mcuboot_img_header header;
 	int swap_type;
+	int rc;
 
 	if (fuz_is_confirmed()) {
 		return -EALREADY;
@@ -223,6 +225,18 @@ int fuz_revert(void)
 	default:
 		LOG_ERR("Cannot revert: could not read MCUboot's swap state: %d", swap_type);
 		return -EIO;
+	}
+
+	/*
+	 * The swap type comes from the trailers and says nothing about the image. If slot 1 has
+	 * been erased, MCUboot would start this image again, still not confirmed. The header is
+	 * enough: MCUboot erases an image that it finds broken, so there is at most one restart too
+	 * many.
+	 */
+	rc = boot_read_bank_header(FUZ_SLOT1_ID, &header, sizeof(header));
+	if (rc != 0) {
+		LOG_ERR("Cannot revert: no image header in slot 1: %d", rc);
+		return -ENOENT;
 	}
 
 	LOG_INF("Restarting without confirming, MCUboot starts the image in slot 1");

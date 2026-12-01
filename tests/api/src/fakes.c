@@ -46,7 +46,8 @@ static int save_startup_calls(void)
 
 /* After fuz's own SYS_INIT: the same level, a later priority. */
 BUILD_ASSERT(CONFIG_APPLICATION_INIT_PRIORITY < 99,
-	     "save_startup_calls() must run after fuz_confirm_at_boot()");
+	     "save_startup_calls() must run after fuz_confirm_at_boot() and "
+	     "fuz_start_confirm_timeout()");
 SYS_INIT(save_startup_calls, APPLICATION, 99);
 
 static void fakes_reset_before(const struct ztest_unit_test *test, void *fixture)
