@@ -6,11 +6,10 @@
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/ztest.h>
 
+#include <bootutil/bootutil_public.h>
+
 #include "fakes.h"
 #include "fuz/fuz.h"
-
-/* MCUboot's BOOT_SWAP_TYPE_PANIC (bootutil_public.h): a trailer could not be read. */
-#define SWAP_TYPE_PANIC 0xff
 
 ZTEST_SUITE(fuz_pending, NULL, NULL, NULL, NULL, NULL);
 
@@ -44,14 +43,22 @@ ZTEST(fuz_pending, test_revert_is_not_pending)
 
 ZTEST(fuz_pending, test_panic_is_an_error)
 {
-	mcuboot_swap_type_fake.return_val = SWAP_TYPE_PANIC;
+	mcuboot_swap_type_fake.return_val = BOOT_SWAP_TYPE_PANIC;
 
 	zassert_equal(fuz_is_secondary_pending(), -EIO, "a positive 0xff, not a pending swap");
 }
 
-ZTEST(fuz_pending, test_unknown_swap_type_is_an_error)
+ZTEST(fuz_pending, test_invalid_image_is_an_error)
 {
 	mcuboot_swap_type_fake.return_val = BOOT_SWAP_TYPE_FAIL;
+
+	zassert_equal(fuz_is_secondary_pending(), -EIO);
+}
+
+ZTEST(fuz_pending, test_unknown_swap_type_is_an_error)
+{
+	/* Zephyr documents a negative errno too. */
+	mcuboot_swap_type_fake.return_val = -EINVAL;
 
 	zassert_equal(fuz_is_secondary_pending(), -EIO);
 }

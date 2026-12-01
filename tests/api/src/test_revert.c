@@ -9,11 +9,10 @@
 #include <zephyr/sys/reboot.h>
 #include <zephyr/ztest.h>
 
+#include <bootutil/bootutil_public.h>
+
 #include "fakes.h"
 #include "fuz/fuz.h"
-
-/* MCUboot's BOOT_SWAP_TYPE_PANIC (bootutil_public.h): a trailer could not be read. */
-#define SWAP_TYPE_PANIC 0xff
 
 ZTEST_SUITE(fuz_revert, NULL, NULL, NULL, NULL, NULL);
 
@@ -70,9 +69,20 @@ ZTEST(fuz_revert, test_nothing_to_go_back_to)
 	expect_no_restart(BOOT_SWAP_TYPE_NONE, -ENOENT);
 }
 
+ZTEST(fuz_revert, test_invalid_image)
+{
+	expect_no_restart(BOOT_SWAP_TYPE_FAIL, -EIO);
+}
+
 ZTEST(fuz_revert, test_unreadable_swap_state)
 {
-	expect_no_restart(SWAP_TYPE_PANIC, -EIO);
+	expect_no_restart(BOOT_SWAP_TYPE_PANIC, -EIO);
+}
+
+ZTEST(fuz_revert, test_unknown_swap_type)
+{
+	/* Zephyr documents a negative errno too. */
+	expect_no_restart(-EINVAL, -EIO);
 }
 
 ZTEST(fuz_revert, test_already_confirmed)

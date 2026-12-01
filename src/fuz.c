@@ -14,6 +14,7 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 
+#include <bootutil/bootutil_public.h>
 #include <bootutil/image.h>
 
 #include "fuz/fuz.h"
@@ -174,6 +175,10 @@ int fuz_revert(void)
 	case BOOT_SWAP_TYPE_NONE:
 		LOG_ERR("Cannot revert: MCUboot has no image to go back to");
 		return -ENOENT;
+	case BOOT_SWAP_TYPE_FAIL:
+		LOG_ERR("Cannot revert: MCUboot says that the image to start is not valid");
+		return -EIO;
+	case BOOT_SWAP_TYPE_PANIC:
 	default:
 		LOG_ERR("Cannot revert: could not read MCUboot's swap state: %d", swap_type);
 		return -EIO;
@@ -356,8 +361,12 @@ int fuz_is_secondary_pending(void)
 	 */
 	case BOOT_SWAP_TYPE_REVERT:
 		return 0;
+	case BOOT_SWAP_TYPE_FAIL:
+		LOG_ERR("MCUboot says that the image to start is not valid");
+		return -EIO;
+	/* 0xff, not an errno: a trailer could not be read. */
+	case BOOT_SWAP_TYPE_PANIC:
 	default:
-		/* BOOT_SWAP_TYPE_PANIC (0xff, not an errno): a trailer could not be read. */
 		LOG_ERR("Could not read MCUboot's swap state: %d", swap_type);
 		return -EIO;
 	}
