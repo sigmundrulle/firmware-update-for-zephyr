@@ -75,6 +75,17 @@ ZTEST(fuz_confirm_timeout, test_restarts_when_the_limit_passes)
 	zassert_equal(boot_write_img_confirmed_fake.call_count, 0, "not confirmed");
 }
 
+ZTEST(fuz_confirm_timeout, test_no_restart_without_an_image_to_go_back_to)
+{
+	Z_TEST_SKIP_IFNDEF(CONFIG_TEST_CASE_NOTHING_TO_GO_BACK_TO);
+
+	mcuboot_swap_type_fake.return_val = BOOT_SWAP_TYPE_NONE;
+
+	k_sleep(PAST_THE_LIMIT);
+	zassert_equal(mcuboot_swap_type_fake.call_count, 1, "the limit passed, and asked once");
+	zassert_equal(sys_reboot_fake.call_count, 0, "no restart");
+}
+
 ZTEST(fuz_confirm_timeout, test_product_confirms_in_time)
 {
 	Z_TEST_SKIP_IFNDEF(CONFIG_TEST_CASE_PRODUCT_CONFIRMS);

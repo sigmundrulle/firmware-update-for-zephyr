@@ -8,6 +8,9 @@ choice TEST_CASE
 config TEST_CASE_EXPIRES
 	bool "Nothing confirms: fuz restarts when the limit has passed"
 
+config TEST_CASE_NOTHING_TO_GO_BACK_TO
+	bool "Nothing confirms, but MCUboot has no image to go back to: no restart"
+
 config TEST_CASE_PRODUCT_CONFIRMS
 	bool "The product confirms in time with fuz_confirm()"
 

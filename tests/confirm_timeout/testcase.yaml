@@ -6,6 +6,9 @@ common:
 tests:
   # Default Kconfig: CONFIG_TEST_CASE_EXPIRES, CONFIG_FUZ_CONFIRM_BY_PRODUCT, a 200 ms limit.
   fuz.confirm_timeout.expires: {}
+  fuz.confirm_timeout.nothing_to_go_back_to:
+    extra_configs:
+      - CONFIG_TEST_CASE_NOTHING_TO_GO_BACK_TO=y
   fuz.confirm_timeout.product_confirms:
     extra_configs:
       - CONFIG_TEST_CASE_PRODUCT_CONFIRMS=y
