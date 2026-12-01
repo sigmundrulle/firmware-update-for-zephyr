@@ -44,14 +44,24 @@ ZTEST(fuz_confirm, test_already_confirmed)
 	zassert_equal(boot_write_img_confirmed_fake.call_count, 0, "nothing written");
 }
 
-ZTEST(fuz_confirm, test_passes_on_write_error)
+ZTEST(fuz_confirm, test_write_error_is_eio)
 {
 	Z_TEST_SKIP_IFDEF(CONFIG_FUZ_CONFIRM_BY_CLIENT);
 
-	boot_is_img_confirmed_fake.return_val = false;
-	boot_write_img_confirmed_fake.return_val = -EIO;
+	/*
+	 * What boot_write_img_confirmed() can return: an errno, MCUboot's own codes
+	 * (bootutil_public.h: BOOT_EFLASH 1, BOOT_EBADVECT 4) and -1, which must not be read as
+	 * -EPERM.
+	 */
+	static const int errors[] = {-EACCES, 1, 4, -1};
 
-	zassert_equal(fuz_confirm(), -EIO, "MCUboot's error, unchanged");
+	boot_is_img_confirmed_fake.return_val = false;
+
+	ARRAY_FOR_EACH(errors, i) {
+		boot_write_img_confirmed_fake.return_val = errors[i];
+
+		zassert_equal(fuz_confirm(), -EIO, "MCUboot returned %d", errors[i]);
+	}
 }
 
 ZTEST(fuz_confirm, test_at_boot_confirms_at_startup)

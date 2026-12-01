@@ -3,6 +3,7 @@
  * in Kconfig, set in testcase.yaml). native_sim's time is simulated in tests, so the sleeps take no
  * real time.
  */
+#include <zephyr/dfu/mcuboot.h>
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/reboot.h>
@@ -55,6 +56,8 @@ static void before(void *fixture)
 	ARG_UNUSED(fixture);
 
 	sys_reboot_fake.custom_fake = sys_reboot_stops_the_thread;
+	/* MCUboot has an image to go back to, so fuz_revert() would restart. */
+	mcuboot_swap_type_fake.return_val = BOOT_SWAP_TYPE_REVERT;
 }
 
 ZTEST_SUITE(fuz_confirm_timeout, NULL, NULL, before, NULL, NULL);
