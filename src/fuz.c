@@ -285,6 +285,135 @@ int fuz_get_running_version(struct mcuboot_img_sem_ver *version)
 	return 0;
 }
 
+/* Check that len bytes at off fit in the slot. */
+static inline bool fits_in_slot(const struct flash_area *fa, off_t off, size_t len)
+{
+	return off + (off_t)len <= (off_t)fa->fa_size;
+}
+
+/*
+ * Read the image header at off. Returns 0, -ENOENT if no image starts there (not MCUboot's magic),
+ * or the flash read's error.
+ */
+static int read_header(const struct flash_area *fa, off_t off, struct image_header *header)
+{
+	int rc;
+
+	rc = flash_area_read(fa, off, header, sizeof(*header));
+	if (rc != 0) {
+		return rc;
+	}
+
+	if (sys_le32_to_cpu(header->ih_magic) != IMAGE_MAGIC) {
+		return -ENOENT;
+	}
+
+	return 0;
+}
+
+/*
+ * Read the header of a TLV area at off. Returns 0, -ENOENT if it does not fit in the slot, or the
+ * flash read's error.
+ */
+static int read_tlv_info(const struct flash_area *fa, off_t off, struct image_tlv_info *info)
+{
+	if (!fits_in_slot(fa, off, sizeof(*info))) {
+		return -ENOENT;
+	}
+
+	return flash_area_read(fa, off, info, sizeof(*info));
+}
+
+/*
+ * Find the TLV area with the hash: right after the code, or after the protected TLV area if there
+ * is one. Gives its offset and its header. Returns 0, -ENOENT if there is none, or the flash read's
+ * error.
+ */
+static int find_hash_area(const struct flash_area *fa, off_t off, const struct image_header *header,
+			  off_t *area_off, struct image_tlv_info *info)
+{
+	int rc;
+
+	/* The TLV areas follow the header and the code. */
+	*area_off =
+		off + sys_le16_to_cpu(header->ih_hdr_size) + sys_le32_to_cpu(header->ih_img_size);
+
+	rc = read_tlv_info(fa, *area_off, info);
+	if (rc != 0) {
+		return rc;
+	}
+
+	if (sys_le16_to_cpu(info->it_magic) == IMAGE_TLV_PROT_INFO_MAGIC) {
+		/* Past the protected area: it_tlv_tot includes its header. */
+		*area_off += sys_le16_to_cpu(info->it_tlv_tot);
+
+		rc = read_tlv_info(fa, *area_off, info);
+		if (rc != 0) {
+			return rc;
+		}
+	}
+
+	if (sys_le16_to_cpu(info->it_magic) != IMAGE_TLV_INFO_MAGIC) {
+		return -ENOENT;
+	}
+
+	return 0;
+}
+
+/*
+ * Check that the TLV area at area_off holds exactly one hash and no erased TLV, the same check as
+ * mcumgr's img_mgmt_read_info(). Returns 0, -ENOENT if not, or the flash read's error.
+ */
+static int check_one_hash(const struct flash_area *fa, off_t area_off,
+			  const struct image_tlv_info *info)
+{
+	struct image_tlv tlv;
+	off_t tlv_off;
+	off_t tlv_end;
+	int hashes = 0;
+	int rc;
+
+	/* it_tlv_tot includes the area's header; the slot's end is the limit if it is broken. */
+	tlv_end = MIN(area_off + (off_t)sys_le16_to_cpu(info->it_tlv_tot), (off_t)fa->fa_size);
+	tlv_off = area_off + sizeof(*info);
+
+	while (tlv_off + (off_t)sizeof(tlv) <= tlv_end) {
+		rc = flash_area_read(fa, tlv_off, &tlv, sizeof(tlv));
+		if (rc != 0) {
+			return rc;
+		}
+
+		/* Erased flash: an upload that has not finished. */
+		if (sys_le16_to_cpu(tlv.it_type) == FUZ_TLV_ERASED) {
+			return -ENOENT;
+		}
+
+		if (sys_le16_to_cpu(tlv.it_type) == FUZ_TLV_SHA &&
+		    sys_le16_to_cpu(tlv.it_len) == FUZ_TLV_SHA_LEN) {
+			hashes++;
+		}
+
+		/* To the next TLV: past this one's type and length, then its value. */
+		tlv_off += sizeof(tlv) + sys_le16_to_cpu(tlv.it_len);
+	}
+
+	if (hashes != 1) {
+		return -ENOENT;
+	}
+
+	return 0;
+}
+
+/* Copy the version from the image header, in the CPU's byte order. */
+static void copy_version(const struct image_header *header, struct mcuboot_img_sem_ver *version)
+{
+	version->major = header->ih_ver.iv_major;
+	version->minor = header->ih_ver.iv_minor;
+	/* major and minor are single bytes; only the wider fields have a byte order. */
+	version->revision = sys_le16_to_cpu(header->ih_ver.iv_revision);
+	version->build_num = sys_le32_to_cpu(header->ih_ver.iv_build_num);
+}
+
 /*
  * Read the version of the image that starts at off in fa, if the image is complete: a header, the
  * TLV area after the code and exactly one hash TLV, the same check as mcumgr's
@@ -298,78 +427,25 @@ static int read_version_at(const struct flash_area *fa, off_t off,
 {
 	struct image_header header;
 	struct image_tlv_info info;
-	struct image_tlv tlv;
-	off_t tlv_off;
-	off_t tlv_end;
-	int hashes = 0;
+	off_t area_off;
 	int rc;
 
-	rc = flash_area_read(fa, off, &header, sizeof(header));
+	rc = read_header(fa, off, &header);
 	if (rc != 0) {
 		return rc;
 	}
 
-	if (sys_le32_to_cpu(header.ih_magic) != IMAGE_MAGIC) {
-		return -ENOENT;
-	}
-
-	/* The TLV areas follow the code: the protected one, if there is one, then the hash's. */
-	tlv_off = off + sys_le16_to_cpu(header.ih_hdr_size) + sys_le32_to_cpu(header.ih_img_size);
-	if (tlv_off + (off_t)sizeof(info) > (off_t)fa->fa_size) {
-		return -ENOENT;
-	}
-
-	rc = flash_area_read(fa, tlv_off, &info, sizeof(info));
+	rc = find_hash_area(fa, off, &header, &area_off, &info);
 	if (rc != 0) {
 		return rc;
 	}
 
-	if (sys_le16_to_cpu(info.it_magic) == IMAGE_TLV_PROT_INFO_MAGIC) {
-		/* it_tlv_tot includes this header. */
-		tlv_off += sys_le16_to_cpu(info.it_tlv_tot);
-		if (tlv_off + (off_t)sizeof(info) > (off_t)fa->fa_size) {
-			return -ENOENT;
-		}
-
-		rc = flash_area_read(fa, tlv_off, &info, sizeof(info));
-		if (rc != 0) {
-			return rc;
-		}
+	rc = check_one_hash(fa, area_off, &info);
+	if (rc != 0) {
+		return rc;
 	}
 
-	if (sys_le16_to_cpu(info.it_magic) != IMAGE_TLV_INFO_MAGIC) {
-		return -ENOENT;
-	}
-
-	tlv_end = MIN(tlv_off + (off_t)sys_le16_to_cpu(info.it_tlv_tot), (off_t)fa->fa_size);
-	tlv_off += sizeof(info);
-
-	while (tlv_off + (off_t)sizeof(tlv) <= tlv_end) {
-		rc = flash_area_read(fa, tlv_off, &tlv, sizeof(tlv));
-		if (rc != 0) {
-			return rc;
-		}
-
-		if (sys_le16_to_cpu(tlv.it_type) == FUZ_TLV_ERASED) {
-			return -ENOENT;
-		}
-
-		if (sys_le16_to_cpu(tlv.it_type) == FUZ_TLV_SHA &&
-		    sys_le16_to_cpu(tlv.it_len) == FUZ_TLV_SHA_LEN) {
-			hashes++;
-		}
-
-		tlv_off += sizeof(tlv) + sys_le16_to_cpu(tlv.it_len);
-	}
-
-	if (hashes != 1) {
-		return -ENOENT;
-	}
-
-	version->major = header.ih_ver.iv_major;
-	version->minor = header.ih_ver.iv_minor;
-	version->revision = sys_le16_to_cpu(header.ih_ver.iv_revision);
-	version->build_num = sys_le32_to_cpu(header.ih_ver.iv_build_num);
+	copy_version(&header, version);
 
 	return 0;
 }
