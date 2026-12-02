@@ -286,7 +286,7 @@ int fuz_get_running_version(struct mcuboot_img_sem_ver *version)
 }
 
 /* Check that len bytes at off fit in the slot. */
-static inline bool fits_in_slot(const struct flash_area *fa, off_t off, size_t len)
+static bool fits_in_slot(const struct flash_area *fa, off_t off, size_t len)
 {
 	return off + (off_t)len <= (off_t)fa->fa_size;
 }
