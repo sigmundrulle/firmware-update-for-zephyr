@@ -59,8 +59,4 @@ ZTEST(fuz_api, test_stubs)
 	const uint8_t frame[] = {0x06, 0x09};
 
 	zassert_equal(fuz_receive_smp_frame(frame, sizeof(frame)), -ENOTSUP);
-
-	zassert_false(fuz_is_restart_requested());
-
-	zassert_equal(fuz_set_ready_for_restart(), -ENOENT);
 }

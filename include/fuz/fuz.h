@@ -86,7 +86,11 @@ int fuz_receive_smp_frame(const uint8_t *data, size_t len);
  * @brief Check whether the client has requested a restart (SMP os reset).
  *
  * Call it often, for example in every pass of the product's main loop. When it returns true, shut
- * down in an orderly way and then call fuz_set_ready_for_restart().
+ * down in an orderly way and then call fuz_set_ready_for_restart(). A product that never calls it
+ * gets every os reset declined with busy.
+ *
+ * Only with mcumgr's os group (CONFIG_MCUMGR_GRP_OS); without it, this always returns false. fuz
+ * ignores the client's "force": the product always gets to shut down.
  *
  * It returns false again once fuz_set_ready_for_restart() has been called, whatever its result, so
  * each true is one new request. It also returns false again if the product does not call
