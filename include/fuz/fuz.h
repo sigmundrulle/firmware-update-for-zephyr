@@ -150,7 +150,8 @@ int fuz_confirm(void);
  *
  * @retval -EALREADY The running image is already confirmed, so there is nothing to go back to.
  * @retval -ENOENT The running image is not confirmed, but MCUboot has no image to go back to, for
- *         example when the image was flashed with a trailer (imgtool --pad). Nothing is restarted.
+ *         example when the image was flashed with a trailer (imgtool --pad) or slot 1 has been
+ *         erased. Nothing is restarted.
  * @retval -EIO MCUboot's swap state could not be read, or the image to start is not valid. Nothing
  *         is restarted.
  */

@@ -6,6 +6,7 @@
 #include <setjmp.h>
 
 #include <zephyr/dfu/mcuboot.h>
+#include <zephyr/storage/flash_map.h>
 #include <zephyr/sys/reboot.h>
 #include <zephyr/ztest.h>
 
@@ -67,6 +68,16 @@ ZTEST(fuz_revert, test_restarts_when_slot_1_is_marked_permanent)
 ZTEST(fuz_revert, test_nothing_to_go_back_to)
 {
 	expect_no_restart(BOOT_SWAP_TYPE_NONE, -ENOENT);
+}
+
+ZTEST(fuz_revert, test_no_image_in_slot_1)
+{
+	/* What boot_read_bank_header() returns for a header without MCUboot's magic. */
+	boot_read_bank_header_fake.return_val = -EIO;
+
+	expect_no_restart(BOOT_SWAP_TYPE_REVERT, -ENOENT);
+	zassert_equal(boot_read_bank_header_fake.call_count, 1);
+	zassert_equal(boot_read_bank_header_fake.arg0_val, PARTITION_ID(slot1_partition));
 }
 
 ZTEST(fuz_revert, test_invalid_image)

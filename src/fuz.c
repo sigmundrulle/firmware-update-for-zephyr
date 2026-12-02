@@ -6,6 +6,7 @@
 
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/init.h>
+#include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/logging/log_ctrl.h>
 #include <zephyr/storage/flash_map.h>
@@ -36,6 +37,11 @@
 #define FUZ_SLOT1_ID PARTITION_ID(slot1_partition)
 
 LOG_MODULE_REGISTER(fuz, CONFIG_FUZ_LOG_LEVEL);
+
+/* CONFIG_FUZ_CONFIRM_TIMEOUT_MS does not exist with CONFIG_FUZ_CONFIRM_AT_BOOT. */
+#if defined(CONFIG_FUZ_CONFIRM_TIMEOUT_MS) && (CONFIG_FUZ_CONFIRM_TIMEOUT_MS > 0)
+#define FUZ_HAS_CONFIRM_TIMEOUT 1
+#endif
 
 /* The client must not confirm slot 1 before it has run (see docs/decisions.md and Kconfig). */
 BUILD_ASSERT(
@@ -145,6 +151,40 @@ SYS_INIT(fuz_confirm_at_boot, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
 #endif /* CONFIG_FUZ_CONFIRM_AT_BOOT */
 
+#if defined(FUZ_HAS_CONFIRM_TIMEOUT)
+
+static void fuz_confirm_timeout_expired(struct k_work *work)
+{
+	ARG_UNUSED(work);
+
+	/* The product or the client confirmed in time. */
+	if (fuz_is_confirmed()) {
+		return;
+	}
+
+	LOG_WRN("Running image not confirmed within %d ms", CONFIG_FUZ_CONFIRM_TIMEOUT_MS);
+	(void)fuz_revert();
+}
+
+static K_WORK_DELAYABLE_DEFINE(fuz_confirm_timeout, fuz_confirm_timeout_expired);
+
+static int fuz_start_confirm_timeout(void)
+{
+	if (fuz_is_confirmed()) {
+		return 0;
+	}
+
+	(void)k_work_schedule(&fuz_confirm_timeout, K_MSEC(CONFIG_FUZ_CONFIRM_TIMEOUT_MS));
+	LOG_INF("Running image not confirmed: restarting in %d ms unless it is",
+		CONFIG_FUZ_CONFIRM_TIMEOUT_MS);
+
+	return 0;
+}
+
+SYS_INIT(fuz_start_confirm_timeout, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
+
+#endif /* FUZ_HAS_CONFIRM_TIMEOUT */
+
 int fuz_confirm(void)
 {
 	int rc;
@@ -162,16 +202,19 @@ int fuz_confirm(void)
 		return rc;
 	}
 
-	/*
-	 * Not implemented yet: stopping the CONFIG_FUZ_CONFIRM_TIMEOUT_MS time limit. Only after a
-	 * successful write, so that MCUboot still goes back if the write failed.
-	 */
+#if defined(FUZ_HAS_CONFIRM_TIMEOUT)
+	/* Only after a successful write, so that MCUboot still goes back if the write failed. */
+	(void)k_work_cancel_delayable(&fuz_confirm_timeout);
+#endif
+
 	return 0;
 }
 
 int fuz_revert(void)
 {
+	struct mcuboot_img_header header;
 	int swap_type;
+	int rc;
 
 	if (fuz_is_confirmed()) {
 		return -EALREADY;
@@ -200,6 +243,18 @@ int fuz_revert(void)
 	default:
 		LOG_ERR("Cannot revert: could not read MCUboot's swap state: %d", swap_type);
 		return -EIO;
+	}
+
+	/*
+	 * The swap type comes from the trailers and says nothing about the image. If slot 1 has
+	 * been erased, MCUboot would start this image again, still not confirmed. The header is
+	 * enough: MCUboot erases an image that it finds broken, so there is at most one restart too
+	 * many.
+	 */
+	rc = boot_read_bank_header(FUZ_SLOT1_ID, &header, sizeof(header));
+	if (rc != 0) {
+		LOG_ERR("Cannot revert: no image header in slot 1: %d", rc);
+		return -ENOENT;
 	}
 
 	LOG_INF("Restarting without confirming, MCUboot starts the image in slot 1");
