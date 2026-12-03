@@ -12,6 +12,8 @@ menuconfig FUZ
 	select IMG_MANAGER if BOOTLOADER_MCUBOOT
 	select REBOOT if BOOTLOADER_MCUBOOT
 	select MCUBOOT_BOOTUTIL_LIB
+	select MCUMGR_MGMT_NOTIFICATION_HOOKS if MCUMGR_GRP_OS
+	select MCUMGR_GRP_OS_RESET_HOOK if MCUMGR_GRP_OS
 	help
 	  Receive a new image on the application's serial port over SMP, test-run it through
 	  MCUboot, and confirm or revert it. The application passes SMP frames to the module and
@@ -121,7 +123,8 @@ config FUZ_RESET_READY_TIMEOUT_MS
 	  Keep it shorter than the client's own timeout, or the client gives up before
 	  the busy answer arrives: smpmgr waits 2 s by default (--timeout).
 
-	  Not implemented yet: this has no effect.
+	  fuz turns on mcumgr's reset hook when the product has mcumgr's os group
+	  (CONFIG_MCUMGR_GRP_OS); without it, no client can request a restart.
 
 module = FUZ
 module-str = fuz

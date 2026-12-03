@@ -80,18 +80,6 @@ int fuz_receive_smp_frame(const uint8_t *data, size_t len)
 
 #endif /* !CONFIG_FUZ_SMP */
 
-bool fuz_is_restart_requested(void)
-{
-	/* Not implemented yet: nothing receives SMP, so no client can request a restart. */
-	return false;
-}
-
-int fuz_set_ready_for_restart(void)
-{
-	/* Not implemented yet: no restart can have been requested. */
-	return -ENOENT;
-}
-
 bool fuz_is_confirmed(void)
 {
 	return boot_is_img_confirmed();

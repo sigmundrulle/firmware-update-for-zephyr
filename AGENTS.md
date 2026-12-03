@@ -24,8 +24,8 @@ we work (branches, pull requests, review, commits, tests) is in
 - `include/fuz/` – the public C API (`fuz.h`).
 - `src/` – the implementation: `fuz.c` (setup, confirming and reverting), `image.c` (reading
   the images: the running version and slot 1), `smp.c` (the SMP transport, built with
-  `CONFIG_FUZ_SMP`) and `fuz_internal.h` (what they share; not part of the C API). What
-  is implemented so far is under *Architecture Notes*.
+  `CONFIG_FUZ_SMP`), `restart.c` (the restart handshake) and `fuz_internal.h` (what they share;
+  not part of the C API). What is implemented so far is under *Architecture Notes*.
 - `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`,
   `tests/confirm_timeout/`, `tests/smp/`).
 - `docs/` – `user/` for products (setup, the SMP buffer size, image signing), `contributor/` for
@@ -122,7 +122,8 @@ flowchart LR
   (`fuz_is_secondary_pending()`), the Kconfig default that stops the client from confirming slot 1
   before it has run, and the SMP transport (`CONFIG_FUZ_SMP`): `fuz_receive_smp_frame()` passes
   complete packets to mcumgr's thread, which writes the responses with the product's function, one
-  frame per call.
+  frame per call; and the restart handshake (`src/restart.c`): mcumgr's reset hook waits for
+  `fuz_set_ready_for_restart()`, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS`.
 
 ## Testing Strategy
 
@@ -142,7 +143,9 @@ flowchart LR
   `testcase.yaml`). It uses `tests/api`'s fakes, but its `sys_reboot()` fake stops the thread
   instead of `longjmp()`ing: fuz restarts from the system work queue, not the test's thread.
   native_sim's time is simulated in tests, so the sleeps take no real time.
-- `tests/smp/`: the SMP transport with the real mcumgr (its os echo), no fakes. `src/client.c` is a
+- `tests/smp/`: the SMP transport and the restart handshake with the real mcumgr (its os echo and
+  os reset), no fakes; an accepted reset would restart after `CONFIG_MCUMGR_GRP_OS_RESET_MS`, set
+  longer than the tests take. `src/client.c` is a
   small SMP client that makes requests and checks the responses; `src/test_smp.c` has the suite.
   `fuz_init()` succeeds once per program, so what comes before it is tried in the suite's setup.
 - CI (`.github/workflows/ci.yml`), on every push, two jobs: `format-check` runs
