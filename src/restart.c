@@ -12,6 +12,7 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/util.h>
+#include <zephyr/toolchain.h>
 
 #if defined(CONFIG_MCUMGR_GRP_OS_RESET_HOOK)
 #include <zephyr/mgmt/mcumgr/mgmt/callbacks.h>
