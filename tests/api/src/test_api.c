@@ -4,6 +4,7 @@
  * and every function not implemented yet links and answers "not supported".
  */
 #include <errno.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 

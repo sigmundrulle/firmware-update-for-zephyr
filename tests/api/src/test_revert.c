@@ -5,6 +5,7 @@
  */
 #include <errno.h>
 #include <setjmp.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 #include <zephyr/dfu/mcuboot.h>

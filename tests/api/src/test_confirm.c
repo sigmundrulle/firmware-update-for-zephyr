@@ -4,6 +4,7 @@
  * testcase.yaml).
  */
 #include <errno.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 #include <zephyr/sys/util.h>

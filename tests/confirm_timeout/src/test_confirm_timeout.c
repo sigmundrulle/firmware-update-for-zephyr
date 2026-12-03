@@ -4,6 +4,7 @@
  * (CONFIG_TEST_CASE_* in Kconfig, set in testcase.yaml). native_sim's time is simulated in tests,
  * so the sleeps take no real time.
  */
+#include <stdbool.h>
 #include <stddef.h>
 
 #include <zephyr/dfu/mcuboot.h>
