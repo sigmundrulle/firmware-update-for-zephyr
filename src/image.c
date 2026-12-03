@@ -3,6 +3,8 @@
  */
 #include <errno.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <sys/types.h>
 
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/logging/log.h>

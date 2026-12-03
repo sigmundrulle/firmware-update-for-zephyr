@@ -14,6 +14,8 @@
  * collect_frame() gives the product one whole frame at a time, through fuz_write_out().
  */
 #include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <zephyr/init.h>
