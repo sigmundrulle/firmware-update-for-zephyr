@@ -1,5 +1,6 @@
 /**
- * @file What fuz's source files share; not part of the C API.
+ * @file
+ * @brief What fuz's source files share; not part of the C API.
  */
 #pragma once
 

@@ -1,5 +1,6 @@
 /**
- * @file The fuz module's C API.
+ * @file
+ * @brief The fuz module's C API.
  *
  * Firmware update over SMP (mcumgr) through MCUboot.
  */

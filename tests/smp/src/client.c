@@ -1,5 +1,6 @@
 /**
- * @file A small SMP client for the tests.
+ * @file
+ * @brief A small SMP client for the tests.
  */
 #include <string.h>
 

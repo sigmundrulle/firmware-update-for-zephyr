@@ -1,5 +1,6 @@
 /**
- * @file Ztest: fuz_revert() in each confirm mode (the variants in testcase.yaml); it is allowed in
+ * @file
+ * @brief Ztest: fuz_revert() in each confirm mode (the variants in testcase.yaml); it is allowed in
  * every mode.
  */
 #include <errno.h>

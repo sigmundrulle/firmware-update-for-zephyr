@@ -1,5 +1,6 @@
 /**
- * @file FFF fakes of the MCUboot, flash map and reboot functions fuz calls: native_sim has no
+ * @file
+ * @brief FFF fakes of the MCUboot, flash map and reboot functions fuz calls: native_sim has no
  * MCUboot, each test chooses what slot 1 holds, and the tests must not restart. They are reset
  * before every test, in every suite, by a ZTEST_RULE in fakes.c, and the calls they got during
  * startup are saved first.

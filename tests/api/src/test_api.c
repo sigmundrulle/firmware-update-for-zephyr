@@ -1,6 +1,7 @@
 /**
- * @file Ztest: the module is built into an application, fuz_init() and fuz_is_confirmed() work, and
- * every function not implemented yet links and answers "not supported".
+ * @file
+ * @brief Ztest: the module is built into an application, fuz_init() and fuz_is_confirmed() work,
+ * and every function not implemented yet links and answers "not supported".
  */
 #include <errno.h>
 

@@ -1,5 +1,6 @@
 /**
- * @file fuz's SMP transport: frames in from the product, mcumgr's responses out to it.
+ * @file
+ * @brief fuz's SMP transport: frames in from the product, mcumgr's responses out to it.
  *
  * An SMP packet, a request or a response, is sent as one or more frames. A frame is one line on the
  * serial port: two start bytes, base64 and a newline.

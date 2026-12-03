@@ -1,5 +1,6 @@
 /**
- * @file Reading MCUboot images: the running image's version and the image in slot 1.
+ * @file
+ * @brief Reading MCUboot images: the running image's version and the image in slot 1.
  */
 #include <errno.h>
 #include <stdbool.h>

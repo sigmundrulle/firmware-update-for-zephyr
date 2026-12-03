@@ -1,5 +1,6 @@
 /**
- * @file Ztest: SMP frames in with fuz_receive_smp_frame(), and mcumgr's responses out with the
+ * @file
+ * @brief Ztest: SMP frames in with fuz_receive_smp_frame(), and mcumgr's responses out with the
  * function given to fuz_init().
  */
 #include <errno.h>

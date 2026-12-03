@@ -1,5 +1,6 @@
 /**
- * @file The restart handshake: the client's SMP os reset waits until the product is ready.
+ * @file
+ * @brief The restart handshake: the client's SMP os reset waits until the product is ready.
  */
 #include <errno.h>
 #include <stdbool.h>

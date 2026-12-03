@@ -96,7 +96,8 @@ Format the C code before committing with `tools/clang-format/fix.sh` (see
   or a negative errno for reads that can. Doc comments in Zephyr's style: `@retval` for each value
   a function returns, `@return` for a one-sentence answer (a `bool`, or a callback whose errno the
   product chooses), `@param[out]` for out-parameters, `@p` for a parameter in the text; `(void)`
-  for functions without arguments.
+  for functions without arguments. Every file starts with `@file` on a line of its own and then
+  `@brief`: a word after `@file` is read as the file's name.
 
 ## Architecture Notes
 

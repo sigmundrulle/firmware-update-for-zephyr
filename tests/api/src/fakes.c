@@ -1,5 +1,6 @@
 /**
- * @file FFF fakes of the MCUboot and reboot functions fuz calls, defined once for every test file,
+ * @file
+ * @brief FFF fakes of the MCUboot and reboot functions fuz calls, defined once for every test file,
  * the calls they got during startup, and the rule that resets them before every test.
  */
 #include <setjmp.h>

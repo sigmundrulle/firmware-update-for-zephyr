@@ -1,5 +1,6 @@
 /**
- * @file Setup, confirming and reverting the running image.
+ * @file
+ * @brief Setup, confirming and reverting the running image.
  */
 #include <errno.h>
 #include <stdbool.h>

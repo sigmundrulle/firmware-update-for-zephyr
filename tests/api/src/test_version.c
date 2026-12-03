@@ -1,5 +1,6 @@
 /**
- * @file Ztest: reading the image versions from MCUboot's image headers.
+ * @file
+ * @brief Ztest: reading the image versions from MCUboot's image headers.
  */
 #include <errno.h>
 #include <stddef.h>
