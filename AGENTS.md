@@ -22,8 +22,9 @@ we work (branches, pull requests, review, commits, tests) is in
 - `CMakeLists.txt` – builds `src/` into the application and adds `include/` when
   `CONFIG_FUZ=y`.
 - `include/fuz/` – the public C API (`fuz.h`).
-- `src/` – the implementation: `fuz.c` (setup and MCUboot's state), `smp.c` (the SMP transport,
-  built with `CONFIG_FUZ_SMP`) and `fuz_internal.h` (what they share; not part of the C API). What
+- `src/` – the implementation: `fuz.c` (setup, confirming and reverting), `image.c` (reading
+  the images: the running version and slot 1), `smp.c` (the SMP transport, built with
+  `CONFIG_FUZ_SMP`) and `fuz_internal.h` (what they share; not part of the C API). What
   is implemented so far is under *Architecture Notes*.
 - `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`,
   `tests/confirm_timeout/`, `tests/smp/`).
