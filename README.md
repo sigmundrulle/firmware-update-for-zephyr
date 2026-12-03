@@ -21,9 +21,10 @@ new image and the time limits exist. Implemented: `fuz_init()`, `fuz_is_confirme
 `fuz_confirm()`, `fuz_revert()`, `fuz_get_running_version()`, `fuz_get_secondary_version()` and
 `fuz_is_secondary_pending()`, confirming at startup with `CONFIG_FUZ_CONFIRM_AT_BOOT`, the time limit
 for confirming (`CONFIG_FUZ_CONFIRM_TIMEOUT_MS`), and the client cannot confirm an update before it
-has run. SMP frames are received and answered (`fuz_receive_smp_frame()`, with `CONFIG_FUZ_SMP`). The
-other functions return "not implemented", and fuz does not turn on mcumgr's image upload yet, so the
-module cannot update a product.
+has run. SMP frames are received and answered (`fuz_receive_smp_frame()`, with `CONFIG_FUZ_SMP`), and
+a client's os reset waits until the product has shut down (`fuz_is_restart_requested()`,
+`fuz_set_ready_for_restart()`). Not yet: the board check, and stopping the client's confirm during
+the product's self-test.
 
 ## Architecture
 

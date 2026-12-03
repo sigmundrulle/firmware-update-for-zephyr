@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include <zephyr/kernel.h>
+#include <zephyr/mgmt/mcumgr/mgmt/mgmt_defines.h>
 #include <zephyr/mgmt/mcumgr/smp/smp.h>
 #include <zephyr/mgmt/mcumgr/transport/serial.h>
 #include <zephyr/net_buf.h>
@@ -317,4 +318,100 @@ ZTEST(fuz_smp, test_write_error)
 	zassert_equal(written.count, 1, "neither the rest of the response nor an error response");
 
 	expect_still_working();
+}
+
+/*
+ * The restart handshake: os reset waits for the product. The test's thread is the product, mcumgr's
+ * thread waits in fuz's reset hook. An accepted reset would restart after
+ * CONFIG_MCUMGR_GRP_OS_RESET_MS, which is longer than the tests take.
+ */
+
+/* Wait until fuz reports the client's request, as the product's main loop would see it. */
+static void wait_for_request(void)
+{
+	for (int i = 0; (i < 100) && !fuz_is_restart_requested(); i++) {
+		k_sleep(K_MSEC(1));
+	}
+	zassert_true(fuz_is_restart_requested(), "the os reset reached the product");
+}
+
+/* Wait for one os reset response, and return its rc. */
+static int expect_reset_response(uint8_t seq)
+{
+	uint8_t response_seq = 0;
+	int rc = -1;
+
+	zassert_ok(k_sem_take(&write_sem, K_MSEC(CONFIG_FUZ_RESET_READY_TIMEOUT_MS + 1000)));
+	expect_silence();
+	zassert_true(client_read_rc(written.data, written.len, &response_seq, &rc));
+	zassert_equal(response_seq, seq);
+	before(NULL);
+
+	return rc;
+}
+
+static void send_reset(uint8_t seq, bool force)
+{
+	struct client_request request;
+
+	client_make_reset(&request, seq, force);
+	send_frames(&request);
+}
+
+ZTEST(fuz_smp, test_restart_not_requested)
+{
+	zassert_false(fuz_is_restart_requested());
+	zassert_equal(fuz_set_ready_for_restart(), -ENOENT, "nothing to be ready for");
+}
+
+ZTEST(fuz_smp, test_restart_waits_for_the_product)
+{
+	send_reset(20, false);
+	wait_for_request();
+	expect_silence();
+
+	zassert_ok(fuz_set_ready_for_restart());
+	zassert_false(fuz_is_restart_requested(), "false again once ready");
+	zassert_equal(expect_reset_response(20), 0, "the restart goes ahead");
+
+	expect_still_working();
+}
+
+ZTEST(fuz_smp, test_restart_busy_when_the_product_is_not_ready)
+{
+	send_reset(21, false);
+	wait_for_request();
+
+	zassert_equal(expect_reset_response(21), MGMT_ERR_EBUSY);
+	zassert_false(fuz_is_restart_requested(), "false again after the time limit");
+	zassert_equal(fuz_set_ready_for_restart(), -ENOENT, "too late");
+
+	expect_still_working();
+}
+
+ZTEST(fuz_smp, test_restart_ignores_force)
+{
+	send_reset(22, true);
+	wait_for_request();
+	expect_silence();
+
+	zassert_ok(fuz_set_ready_for_restart());
+	zassert_equal(expect_reset_response(22), 0);
+}
+
+ZTEST(fuz_smp, test_restart_ready_is_not_kept_for_the_next_request)
+{
+	/* Ready before any request, and too late for an earlier one: neither counts later. */
+	zassert_equal(fuz_set_ready_for_restart(), -ENOENT);
+	send_reset(23, false);
+	wait_for_request();
+	zassert_equal(expect_reset_response(23), MGMT_ERR_EBUSY);
+	zassert_equal(fuz_set_ready_for_restart(), -ENOENT);
+
+	send_reset(24, false);
+	wait_for_request();
+	expect_silence();
+
+	zassert_ok(fuz_set_ready_for_restart());
+	zassert_equal(expect_reset_response(24), 0, "a new request after busy works as the first");
 }

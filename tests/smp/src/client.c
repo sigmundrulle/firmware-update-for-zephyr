@@ -18,9 +18,11 @@
 #define CRC_SIZE  2
 #define MAX_BYTES 384
 
-/* The SMP header of an os echo: the operation, group 0 (os) and command 0 (echo). */
+/* The SMP header: the operation, group 0 (os), and the commands echo and reset. */
 #define OP_WRITE          2
 #define OP_WRITE_RESPONSE 3
+#define ID_ECHO           0
+#define ID_RESET          5
 
 /* Base64 characters in a full frame: without the start bytes and the newline. */
 #define FRAME_CHARS (MCUMGR_SERIAL_MAX_FRAME - 3)
@@ -30,30 +32,26 @@
 #define CBOR_END       0xff
 #define CBOR_TEXT_LEN8 0x78
 
-void client_make_echo(struct client_request *request, uint8_t seq, const char *text)
+/* Make a request to the os group with the given command and CBOR body, in as many frames as needed.
+ */
+static void make_request(struct client_request *request, uint8_t seq, uint8_t id,
+			 const uint8_t *cbor, size_t cbor_len)
 {
 	uint8_t packet[MAX_BYTES] = {0};
 	uint8_t chars[MAX_BYTES * 2];
-	size_t text_len = strlen(text);
 	size_t chars_len;
 	size_t pos = LEN_SIZE;
 	size_t start = 0;
 
-	__ASSERT_NO_MSG(text_len >= 24 && text_len <= 200);
+	__ASSERT_NO_MSG(cbor_len <= MAX_BYTES - LEN_SIZE - HDR_SIZE - CRC_SIZE);
 
 	packet[pos] = OP_WRITE;
 	packet[pos + 6] = seq;
+	packet[pos + 7] = id;
 	pos += HDR_SIZE;
 
-	/* {"d": text} */
-	packet[pos++] = CBOR_MAP;
-	packet[pos++] = 0x61;
-	packet[pos++] = 'd';
-	packet[pos++] = CBOR_TEXT_LEN8;
-	packet[pos++] = text_len;
-	memcpy(&packet[pos], text, text_len);
-	pos += text_len;
-	packet[pos++] = CBOR_END;
+	memcpy(&packet[pos], cbor, cbor_len);
+	pos += cbor_len;
 
 	sys_put_be16(pos - LEN_SIZE - HDR_SIZE, &packet[LEN_SIZE + 2]);
 	sys_put_be16(pos - LEN_SIZE + CRC_SIZE, packet);
@@ -73,6 +71,40 @@ void client_make_echo(struct client_request *request, uint8_t seq, const char *t
 		request->len[request->count] = 2 + n + 1;
 		request->count++;
 		start += n;
+	}
+}
+
+void client_make_echo(struct client_request *request, uint8_t seq, const char *text)
+{
+	uint8_t cbor[MAX_BYTES];
+	size_t text_len = strlen(text);
+	size_t pos = 0;
+
+	__ASSERT_NO_MSG(text_len >= 24 && text_len <= 200);
+
+	/* {"d": text} */
+	cbor[pos++] = CBOR_MAP;
+	cbor[pos++] = 0x61;
+	cbor[pos++] = 'd';
+	cbor[pos++] = CBOR_TEXT_LEN8;
+	cbor[pos++] = text_len;
+	memcpy(&cbor[pos], text, text_len);
+	pos += text_len;
+	cbor[pos++] = CBOR_END;
+
+	make_request(request, seq, ID_ECHO, cbor, pos);
+}
+
+void client_make_reset(struct client_request *request, uint8_t seq, bool force)
+{
+	/* {} or {"force": true} */
+	static const uint8_t empty[] = {CBOR_MAP, CBOR_END};
+	static const uint8_t forced[] = {CBOR_MAP, 0x65, 'f', 'o', 'r', 'c', 'e', 0xf5, CBOR_END};
+
+	if (force) {
+		make_request(request, seq, ID_RESET, forced, sizeof(forced));
+	} else {
+		make_request(request, seq, ID_RESET, empty, sizeof(empty));
 	}
 }
 
@@ -109,14 +141,16 @@ static size_t join_frames(const uint8_t *data, size_t len, uint8_t *packet, size
 	return packet_len;
 }
 
-bool client_read_echo(const uint8_t *data, size_t len, struct client_response *response)
+/*
+ * Check that data is exactly one correct response to a command in the os group; returns its CBOR
+ * body through cbor and cbor_len, and its header through hdr.
+ */
+static bool read_response(const uint8_t *data, size_t len, uint8_t id, uint8_t *packet,
+			  const uint8_t **hdr_out, const uint8_t **cbor_out, size_t *cbor_len_out)
 {
-	uint8_t packet[MAX_BYTES];
-	size_t packet_len = join_frames(data, len, packet, sizeof(packet));
+	size_t packet_len = join_frames(data, len, packet, MAX_BYTES);
 	const uint8_t *hdr = &packet[LEN_SIZE];
-	const uint8_t *cbor = &hdr[HDR_SIZE];
 	size_t cbor_len;
-	size_t text_len;
 
 	if (packet_len < LEN_SIZE + HDR_SIZE + CRC_SIZE) {
 		return false;
@@ -133,7 +167,61 @@ bool client_read_echo(const uint8_t *data, size_t len, struct client_response *r
 
 	cbor_len = packet_len - LEN_SIZE - HDR_SIZE - CRC_SIZE;
 	if (((hdr[0] & 0x07) != OP_WRITE_RESPONSE) || (sys_get_be16(&hdr[2]) != cbor_len) ||
-	    (sys_get_be16(&hdr[4]) != 0) || (hdr[7] != 0)) {
+	    (sys_get_be16(&hdr[4]) != 0) || (hdr[7] != id)) {
+		return false;
+	}
+
+	*hdr_out = hdr;
+	*cbor_out = &hdr[HDR_SIZE];
+	*cbor_len_out = cbor_len;
+
+	return true;
+}
+
+bool client_read_rc(const uint8_t *data, size_t len, uint8_t *seq, int *rc)
+{
+	/* "rc" as a CBOR text string, then a small unsigned integer (0-23, or one byte after 0x18).
+	 */
+	static const uint8_t rc_key[] = {0x62, 'r', 'c'};
+	uint8_t packet[MAX_BYTES];
+	const uint8_t *hdr;
+	const uint8_t *cbor;
+	size_t cbor_len;
+
+	if (!read_response(data, len, ID_RESET, packet, &hdr, &cbor, &cbor_len)) {
+		return false;
+	}
+
+	*seq = hdr[6];
+	*rc = 0;
+
+	for (size_t i = 0; i + sizeof(rc_key) < cbor_len; i++) {
+		if (memcmp(&cbor[i], rc_key, sizeof(rc_key)) == 0) {
+			uint8_t value = cbor[i + sizeof(rc_key)];
+
+			if (value < 0x18) {
+				*rc = value;
+			} else if ((value == 0x18) && (i + sizeof(rc_key) + 1 < cbor_len)) {
+				*rc = cbor[i + sizeof(rc_key) + 1];
+			} else {
+				return false;
+			}
+			break;
+		}
+	}
+
+	return true;
+}
+
+bool client_read_echo(const uint8_t *data, size_t len, struct client_response *response)
+{
+	uint8_t packet[MAX_BYTES];
+	const uint8_t *hdr;
+	const uint8_t *cbor;
+	size_t cbor_len;
+	size_t text_len;
+
+	if (!read_response(data, len, ID_ECHO, packet, &hdr, &cbor, &cbor_len)) {
 		return false;
 	}
 

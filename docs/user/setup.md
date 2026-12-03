@@ -74,10 +74,23 @@ The product does two things (see `fuz_write_fn` and `fuz_receive_smp_frame()` in
 * It passes each line that starts with `0x06 0x09` or `0x04 0x14` to `fuz_receive_smp_frame()`,
   always from the same thread. Other lines are the product's own, and are refused with `-EINVAL`.
 
-fuz does not turn on mcumgr's command groups yet. To try the transport, turn on
-`CONFIG_MCUMGR_GRP_OS` and `CONFIG_MCUMGR_GRP_OS_ECHO`, and send an *os echo* from an SMP client.
-The os group also brings *os reset*, which for now restarts the board at once: the restart handshake
-is not implemented yet.
+fuz does not turn on mcumgr's command groups: the product chooses them in its `prj.conf`. To try the
+transport, turn on `CONFIG_MCUMGR_GRP_OS` and `CONFIG_MCUMGR_GRP_OS_ECHO`, and send an *os echo* from
+an SMP client.
+
+## Restart
+
+With the os group, fuz also turns on mcumgr's reset hook. A client's *os reset* then waits until the
+product has shut down, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` (1500 ms by default):
+
+* The product calls `fuz_is_restart_requested()` often, for example in every pass of its main loop.
+* When it returns true, the product shuts down in an orderly way and calls
+  `fuz_set_ready_for_restart()`. mcumgr then answers the client and restarts after
+  `CONFIG_MCUMGR_GRP_OS_RESET_MS`.
+* If the product does not, the client gets *busy* and there is no restart. A product that never calls
+  `fuz_is_restart_requested()` gets every os reset declined.
+
+The client's `force` is ignored.
 
 ## Log level
 
