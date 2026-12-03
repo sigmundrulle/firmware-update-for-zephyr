@@ -11,6 +11,9 @@
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/storage/flash_map.h>
 
+/* The flash area of slot 1. */
+#define FUZ_SLOT1_ID PARTITION_ID(slot1_partition)
+
 /**
  * @brief Check whether fuz_init() has been called.
  *
