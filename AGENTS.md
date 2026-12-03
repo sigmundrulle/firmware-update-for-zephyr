@@ -86,6 +86,9 @@ Format the C code before committing with `tools/clang-format/fix.sh` (see
   `firmware-update-for-zephyr`.
 - Kconfig files are indented with tabs, as in Zephyr.
 - C code: Zephyr's style, from `.clang-format` (a copy of Zephyr v4.4.2's), checked in CI.
+- Includes: each file includes the headers for what it uses itself, the C standard headers too
+  (`<stddef.h>` for `size_t` and `NULL`, `<stdint.h>`, `<sys/types.h>` for `off_t`), rather than
+  getting them through another header.
 - Commits: see `docs/contributor/contributing.md`.
 
 - The C API (`include/fuz/fuz.h`): functions usually return 0 or a negative errno. Two kinds of
@@ -93,7 +96,8 @@ Format the C code before committing with `tools/clang-format/fix.sh` (see
   or a negative errno for reads that can. Doc comments in Zephyr's style: `@retval` for each value
   a function returns, `@return` for a one-sentence answer (a `bool`, or a callback whose errno the
   product chooses), `@param[out]` for out-parameters, `@p` for a parameter in the text; `(void)`
-  for functions without arguments.
+  for functions without arguments. Every file starts with `@file` on a line of its own and then
+  `@brief`: a word after `@file` is read as the file's name.
 
 ## Architecture Notes
 

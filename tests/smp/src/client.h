@@ -1,5 +1,6 @@
 /**
- * @file A small SMP client for the tests: makes os echo and os reset requests and reads the
+ * @file
+ * @brief A small SMP client for the tests: makes os echo and os reset requests and reads the
  * responses.
  */
 #pragma once

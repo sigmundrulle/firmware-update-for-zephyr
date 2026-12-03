@@ -1,5 +1,6 @@
 /**
- * @file fuz's SMP transport: frames in from the product, mcumgr's responses out to it.
+ * @file
+ * @brief fuz's SMP transport: frames in from the product, mcumgr's responses out to it.
  *
  * An SMP packet, a request or a response, is sent as one or more frames. A frame is one line on the
  * serial port: two start bytes, base64 and a newline.
@@ -14,6 +15,8 @@
  * collect_frame() gives the product one whole frame at a time, through fuz_write_out().
  */
 #include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <zephyr/init.h>

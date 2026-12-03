@@ -1,8 +1,11 @@
 /**
- * @file Ztest: fuz_confirm() and the confirm at startup in each confirm mode (the variants in
+ * @file
+ * @brief Ztest: fuz_confirm() and the confirm at startup in each confirm mode (the variants in
  * testcase.yaml).
  */
 #include <errno.h>
+#include <stdbool.h>
+#include <stddef.h>
 
 #include <zephyr/sys/util.h>
 #include <zephyr/ztest.h>

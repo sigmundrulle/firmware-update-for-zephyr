@@ -1,8 +1,12 @@
 /**
- * @file Ztest: the CONFIG_FUZ_CONFIRM_TIMEOUT_MS time limit, one case per build (CONFIG_TEST_CASE_*
- * in Kconfig, set in testcase.yaml). native_sim's time is simulated in tests, so the sleeps take no
- * real time.
+ * @file
+ * @brief Ztest: the CONFIG_FUZ_CONFIRM_TIMEOUT_MS time limit, one case per build
+ * (CONFIG_TEST_CASE_* in Kconfig, set in testcase.yaml). native_sim's time is simulated in tests,
+ * so the sleeps take no real time.
  */
+#include <stdbool.h>
+#include <stddef.h>
+
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>

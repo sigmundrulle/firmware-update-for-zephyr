@@ -1,10 +1,15 @@
 /**
- * @file Ztest: the module is built into an application, fuz_init() and fuz_is_confirmed() work, and
- * every function not implemented yet links and answers "not supported".
+ * @file
+ * @brief Ztest: the module is built into an application, fuz_init() and fuz_is_confirmed() work,
+ * and every function not implemented yet links and answers "not supported".
  */
 #include <errno.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <zephyr/sys/util.h>
+#include <zephyr/toolchain.h>
 #include <zephyr/ztest.h>
 
 #include "fakes.h"

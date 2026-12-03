@@ -1,8 +1,12 @@
 /**
- * @file Ztest: SMP frames in with fuz_receive_smp_frame(), and mcumgr's responses out with the
+ * @file
+ * @brief Ztest: SMP frames in with fuz_receive_smp_frame(), and mcumgr's responses out with the
  * function given to fuz_init().
  */
 #include <errno.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <zephyr/kernel.h>
@@ -12,6 +16,7 @@
 #include <zephyr/net_buf.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
+#include <zephyr/toolchain.h>
 #include <zephyr/ztest.h>
 
 #include "client.h"
