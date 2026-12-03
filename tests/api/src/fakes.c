@@ -4,8 +4,15 @@
  * the calls they got during startup, and the rule that resets them before every test.
  */
 #include <setjmp.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
 
+#include <zephyr/dfu/mcuboot.h>
+#include <zephyr/fff.h>
 #include <zephyr/init.h>
+#include <zephyr/storage/flash_map.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
 #include <zephyr/ztest.h>

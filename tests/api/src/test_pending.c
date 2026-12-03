@@ -3,6 +3,7 @@
  * @brief Ztest: fuz_is_secondary_pending() for each swap type MCUboot can report.
  */
 #include <errno.h>
+#include <stddef.h>
 
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/ztest.h>

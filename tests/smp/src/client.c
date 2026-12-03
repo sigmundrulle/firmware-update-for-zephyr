@@ -2,9 +2,13 @@
  * @file
  * @brief A small SMP client for the tests.
  */
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 
 #include <zephyr/mgmt/mcumgr/transport/serial.h>
+#include <zephyr/sys/__assert.h>
 #include <zephyr/sys/base64.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/crc.h>

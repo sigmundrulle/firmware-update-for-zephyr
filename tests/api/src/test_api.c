@@ -4,8 +4,11 @@
  * and every function not implemented yet links and answers "not supported".
  */
 #include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <zephyr/sys/util.h>
+#include <zephyr/toolchain.h>
 #include <zephyr/ztest.h>
 
 #include "fakes.h"
