@@ -20,10 +20,10 @@
 
 LOG_MODULE_DECLARE(fuz, CONFIG_FUZ_LOG_LEVEL);
 
-/* Called by mcumgr in its own thread before each command; an error stops the command. */
-static enum mgmt_cb_return command_received(uint32_t event, enum mgmt_cb_return prev_status,
-					    int32_t *rc, uint16_t *group, bool *abort_more,
-					    void *data, size_t data_size)
+/* Called by mcumgr in its own thread before each SMP command; an error stops the command. */
+static enum mgmt_cb_return smp_command_received(uint32_t event, enum mgmt_cb_return prev_status,
+						int32_t *rc, uint16_t *group, bool *abort_more,
+						void *data, size_t data_size)
 {
 	const struct mgmt_evt_op_cmd_arg *cmd = data;
 
@@ -50,14 +50,14 @@ static enum mgmt_cb_return command_received(uint32_t event, enum mgmt_cb_return 
 	return MGMT_CB_ERROR_RC;
 }
 
-static struct mgmt_callback command_callback = {
-	.callback = command_received,
+static struct mgmt_callback smp_command_callback = {
+	.callback = smp_command_received,
 	.event_id = MGMT_EVT_OP_CMD_RECV,
 };
 
 static int fuz_image_state_init(void)
 {
-	mgmt_callback_register(&command_callback);
+	mgmt_callback_register(&smp_command_callback);
 
 	return 0;
 }
