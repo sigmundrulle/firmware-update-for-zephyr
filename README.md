@@ -23,8 +23,8 @@ new image and the time limits exist. Implemented: `fuz_init()`, `fuz_is_confirme
 for confirming (`CONFIG_FUZ_CONFIRM_TIMEOUT_MS`), and the client cannot confirm an update before it
 has run. SMP frames are received and answered (`fuz_receive_smp_frame()`, with `CONFIG_FUZ_SMP`), and
 a client's os reset waits until the product has shut down (`fuz_is_restart_requested()`,
-`fuz_set_ready_for_restart()`). Not yet: the board check, and stopping the client's confirm during
-the product's self-test.
+`fuz_set_ready_for_restart()`). With `CONFIG_FUZ_CONFIRM_BY_PRODUCT`, the client's image state writes
+are rejected until the product has confirmed. Not yet: the board check.
 
 ## Architecture
 
