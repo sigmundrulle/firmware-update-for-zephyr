@@ -56,9 +56,12 @@ Then run `west update`.
 * `CONFIG_MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT` left at fuz's default, `n`, so that a client
   cannot confirm an update before it has run. The build stops if the product sets it to `y`.
 
-With `CONFIG_FUZ_CONFIRM_BY_PRODUCT` (the default), the client is to be kept from confirming the running
-image before the product's self-test has passed. **This is not implemented yet:** if the product enables
-mcumgr's image management (`CONFIG_MCUMGR_GRP_IMG`), a client can confirm it at any time.
+With `CONFIG_FUZ_CONFIRM_BY_PRODUCT` (the default), the client cannot confirm the running image before
+the product's self-test has passed: while it is not confirmed, the client's image state writes (*image
+test* and *image confirm*) get `MGMT_ERR_EACCESSDENIED`, so the client can neither confirm it nor start
+another update until the product has called `fuz_confirm()`. Reading the image state still works. An
+image programmed without MCUboot's update (for example with a debugger) counts as confirmed. For this,
+fuz turns on mcumgr's command hooks (`CONFIG_MCUMGR_SMP_COMMAND_STATUS_HOOKS`).
 
 ## SMP frames
 

@@ -14,6 +14,9 @@ menuconfig FUZ
 	select MCUBOOT_BOOTUTIL_LIB
 	select MCUMGR_MGMT_NOTIFICATION_HOOKS if MCUMGR_GRP_OS
 	select MCUMGR_GRP_OS_RESET_HOOK if MCUMGR_GRP_OS
+	# src/image_state.c: the client's image state writes wait for the product's confirm.
+	select MCUMGR_MGMT_NOTIFICATION_HOOKS if MCUMGR && FUZ_CONFIRM_BY_PRODUCT
+	select MCUMGR_SMP_COMMAND_STATUS_HOOKS if MCUMGR && FUZ_CONFIRM_BY_PRODUCT
 	help
 	  Receive a new image on the application's serial port over SMP, test-run it through
 	  MCUboot, and confirm or revert it. The application passes SMP frames to the module and
@@ -76,10 +79,8 @@ config FUZ_CONFIRM_BY_PRODUCT
 	  The product confirms with fuz_confirm() when its self-test has passed. The
 	  client's image state writes (SMP image test and image confirm) are rejected
 	  until the running image is confirmed, so the client cannot skip the self-test.
-
-	  Not implemented yet: nothing rejects the client's image state writes, so a
-	  product with mcumgr's image management (CONFIG_MCUMGR_GRP_IMG) can be confirmed
-	  by the client before its self-test has passed.
+	  The client gets MGMT_ERR_EACCESSDENIED. fuz turns on mcumgr's command hooks
+	  (CONFIG_MCUMGR_SMP_COMMAND_STATUS_HOOKS) for this.
 
 config FUZ_CONFIRM_BY_CLIENT
 	bool "Only the client"
