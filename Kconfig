@@ -29,6 +29,14 @@ menuconfig FUZ
 configdefault MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT
 	default n if FUZ
 
+# The board check needs the board target in every image (docs/user/signing.md): added when it is
+# signed, as a TLV of type FUZ_BOARD_TLV (the 0xa0 here must be the same) with the value Zephyr gives
+# BOARD_TARGET (boards/Kconfig). Read before Zephyr's modules/Kconfig.mcuboot, so this default wins;
+# CMakeLists.txt stops the build if a product's own value leaves it out.
+configdefault MCUBOOT_EXTRA_IMGTOOL_ARGS
+	default "--custom-tlv 0xa0 $(BOARD)@$(BOARD_REVISION)/$(BOARD_QUALIFIERS)" if FUZ_BOARD_CHECK && "$(BOARD_REVISION)" != ""
+	default "--custom-tlv 0xa0 $(BOARD)/$(BOARD_QUALIFIERS)" if FUZ_BOARD_CHECK
+
 if FUZ
 
 config FUZ_SMP
@@ -125,6 +133,30 @@ config FUZ_RESET_READY_TIMEOUT_MS
 
 	  fuz turns on mcumgr's reset hook when the product has mcumgr's os group
 	  (CONFIG_MCUMGR_GRP_OS); without it, no client can request a restart.
+
+config FUZ_BOARD_CHECK
+	bool "Erase an uploaded image for another board"
+	default y
+	depends on MCUMGR_GRP_IMG
+	select MCUMGR_MGMT_NOTIFICATION_HOOKS
+	select MCUMGR_GRP_IMG_STATUS_HOOKS
+	help
+	  When a whole image has been uploaded to slot 1, fuz compares its board target
+	  with this firmware's CONFIG_BOARD_TARGET, all of it. If it is for another board,
+	  or has no board target, fuz erases the sector with its header and logs a
+	  warning, so that the client's image test is rejected.
+
+	  The board target is added to every image when it is signed:
+	  CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS gets "--custom-tlv 0xa0 <board target>" by
+	  default. A product that sets that option itself must include it; the build
+	  stops if it does not.
+
+config FUZ_BOARD_TLV
+	hex
+	default 0xa0
+	help
+	  The TLV type of the board target in a signed image. 0xa0 is the first type
+	  imgtool leaves to vendors (--custom-tlv).
 
 module = FUZ
 module-str = fuz

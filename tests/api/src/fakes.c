@@ -29,6 +29,9 @@ DEFINE_FAKE_VALUE_FUNC(int, mcuboot_swap_type);
 DEFINE_FAKE_VALUE_FUNC(int, flash_area_open, uint8_t, const struct flash_area **);
 DEFINE_FAKE_VALUE_FUNC(int, flash_area_read, const struct flash_area *, off_t, void *, size_t);
 DEFINE_FAKE_VOID_FUNC(flash_area_close, const struct flash_area *);
+DEFINE_FAKE_VALUE_FUNC(int, flash_area_erase, const struct flash_area *, off_t, size_t);
+DEFINE_FAKE_VALUE_FUNC(int, flash_area_sectors, const struct flash_area *, uint32_t *,
+		       struct flash_sector *);
 DEFINE_FAKE_VOID_FUNC(sys_reboot, int);
 
 jmp_buf sys_reboot_jump;
@@ -71,6 +74,8 @@ static void fakes_reset_before(const struct ztest_unit_test *test, void *fixture
 	RESET_FAKE(flash_area_open);
 	RESET_FAKE(flash_area_read);
 	RESET_FAKE(flash_area_close);
+	RESET_FAKE(flash_area_erase);
+	RESET_FAKE(flash_area_sectors);
 	RESET_FAKE(sys_reboot);
 	FFF_RESET_HISTORY();
 

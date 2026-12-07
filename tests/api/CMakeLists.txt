@@ -10,6 +10,7 @@ project(fuz_test_api)
 target_sources(app PRIVATE
     src/fakes.c
     src/test_api.c
+    src/test_board.c
     src/test_confirm.c
     src/test_pending.c
     src/test_revert.c

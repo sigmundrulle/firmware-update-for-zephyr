@@ -25,6 +25,9 @@ DECLARE_FAKE_VALUE_FUNC(int, mcuboot_swap_type);
 DECLARE_FAKE_VALUE_FUNC(int, flash_area_open, uint8_t, const struct flash_area **);
 DECLARE_FAKE_VALUE_FUNC(int, flash_area_read, const struct flash_area *, off_t, void *, size_t);
 DECLARE_FAKE_VOID_FUNC(flash_area_close, const struct flash_area *);
+DECLARE_FAKE_VALUE_FUNC(int, flash_area_erase, const struct flash_area *, off_t, size_t);
+DECLARE_FAKE_VALUE_FUNC(int, flash_area_sectors, const struct flash_area *, uint32_t *,
+			struct flash_sector *);
 DECLARE_FAKE_VOID_FUNC(sys_reboot, int);
 
 /*
