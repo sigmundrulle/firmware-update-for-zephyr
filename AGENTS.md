@@ -18,7 +18,7 @@ we work (branches, pull requests, review, commits, tests) is in
 - `zephyr/module.yml` – tells Zephyr where the module's CMake and Kconfig are (module name
   `fuz`).
 - `Kconfig` – `CONFIG_FUZ`, the SMP transport, who confirms a new image, the time limits and the
-  module's log level, and fuz's default for an mcumgr option.
+  module's log level, fuz's default for an mcumgr option, and the mcumgr options fuz implies.
 - `CMakeLists.txt` – builds `src/` into the application and adds `include/` when
   `CONFIG_FUZ=y`.
 - `include/fuz/` – the public C API (`fuz.h`).
