@@ -184,13 +184,27 @@ running.
 
 ## The board-check TLV
 
-The one place fuz's planned board check meets signing: the board target is added as an extra TLV
-at the same signing step as step 3 above, through the application's own (not sysbuild) Kconfig:
+The one place fuz meets signing is its board check (`CONFIG_FUZ_BOARD_CHECK`, on by default with
+mcumgr's image management). Every image carries its board target as a TLV of type `0xa0`
+(`CONFIG_FUZ_BOARD_TLV`), added at the same signing step as step 3 above through the application's
+own (not sysbuild) Kconfig. fuz makes it the default:
 
 ```
-CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS="--custom-tlv <tag> <value>"
+CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS="--custom-tlv 0xa0 <board target>"
 ```
 
-fuz's board check (planned, not implemented) reads this TLV after an upload and rejects an image
-built for the wrong board — a product-side setting with a fixed fuz-side expectation, the same way
-[setup](setup.md) documents `CONFIG_MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT`.
+with the board target as Zephyr gives `CONFIG_BOARD_TARGET`, for example
+`nucleo_g0b1re/stm32g0b1xx`. imgtool puts the TLV in the protected TLV area, so the hash and, with a
+signature type, the signature cover it. Unsigned images get it too.
+
+A product that sets `CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS` itself must keep
+`--custom-tlv 0xa0 <board target>` in it. The build stops if it does not, since fuz erases every
+image without it.
+
+When a whole image has been uploaded, fuz compares the TLV with the running firmware's
+`CONFIG_BOARD_TARGET`, all of it, the revision included. An image for another board, or without the
+TLV (for example one built before the board check), has the sector with its header erased, and fuz
+logs a warning (`Image in slot 1 is for <board>, not <board>: erased`). The upload itself has
+already succeeded by then, since mcumgr does not let the check refuse it; the client's
+`image test` is rejected, as slot 1 holds no image. So an image built without the TLV cannot be
+uploaded to a board that has the board check.

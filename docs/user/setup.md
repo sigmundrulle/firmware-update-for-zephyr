@@ -55,6 +55,10 @@ Then run `west update`.
   Kconfig warns that `FUZ` got the value `n`, and the application is built without fuz.
 * `CONFIG_MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT` left at fuz's default, `n`, so that a client
   cannot confirm an update before it has run. The build stops if the product sets it to `y`.
+* With mcumgr's image management (`CONFIG_MCUMGR_GRP_IMG`), fuz's board check erases an uploaded
+  image for another board. `CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS` left at fuz's default, or with
+  `--custom-tlv 0xa0 <board target>` kept in it, so that every image carries its board target (see
+  [signing](signing.md#the-board-check-tlv)). The build stops otherwise.
 
 With `CONFIG_FUZ_CONFIRM_BY_PRODUCT` (the default), the client is to be kept from confirming the running
 image before the product's self-test has passed. **This is not implemented yet:** if the product enables

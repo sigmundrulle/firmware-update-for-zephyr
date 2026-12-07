@@ -17,13 +17,16 @@ we work (branches, pull requests, review, commits, tests) is in
 
 - `zephyr/module.yml` – tells Zephyr where the module's CMake and Kconfig are (module name
   `fuz`).
-- `Kconfig` – `CONFIG_FUZ`, the SMP transport, who confirms a new image, the time limits and the
-  module's log level, and fuz's default for an mcumgr option.
+- `Kconfig` – `CONFIG_FUZ`, the SMP transport, who confirms a new image, the time limits, the board
+  check and the module's log level, and fuz's defaults for an mcumgr option and for MCUboot's
+  signing (the board target TLV).
 - `CMakeLists.txt` – builds `src/` into the application and adds `include/` when
-  `CONFIG_FUZ=y`.
+  `CONFIG_FUZ=y`; stops the build if the board check is on and the board target TLV is not signed
+  into the image.
 - `include/fuz/` – the public C API (`fuz.h`).
 - `src/` – the implementation: `fuz.c` (setup, confirming and reverting), `image.c` (reading
-  the images: the running version and slot 1), `smp.c` (the SMP transport, built with
+  the images: the running version, slot 1 and the protected TLVs), `board_check.c` (the board
+  check), `smp.c` (the SMP transport, built with
   `CONFIG_FUZ_SMP`), `restart.c` (the restart handshake) and `fuz_internal.h` (what they share;
   not part of the C API). What is implemented so far is under *Architecture Notes*.
 - `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`,
@@ -127,7 +130,9 @@ flowchart LR
   before it has run, and the SMP transport (`CONFIG_FUZ_SMP`): `fuz_receive_smp_frame()` passes
   complete packets to mcumgr's thread, which writes the responses with the product's function, one
   frame per call; and the restart handshake (`src/restart.c`): mcumgr's reset hook waits for
-  `fuz_set_ready_for_restart()`, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS`.
+  `fuz_set_ready_for_restart()`, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS`; and the board check
+  (`src/board_check.c`, `CONFIG_FUZ_BOARD_CHECK`): on mcumgr's `DFU_PENDING`, an image in slot 1
+  for another board, or without the board target TLV, has its header's sector erased.
 
 ## Testing Strategy
 
@@ -139,9 +144,12 @@ flowchart LR
   the `sys_reboot()` fake `longjmp()`s back to the test, since `sys_reboot()` never returns), reset
   before every test by a `ZTEST_RULE` in `src/fakes.c` (the calls fuz made at startup are saved
   there first, in `startup_*_calls`); one file and one test suite per area (`src/test_api.c`,
-  `src/test_confirm.c`, `src/test_pending.c`, `src/test_revert.c`, `src/test_version.c`). A function
+  `src/test_board.c`, `src/test_confirm.c`, `src/test_pending.c`, `src/test_revert.c`, `src/test_version.c`). A function
   not implemented yet is checked in `test_stubs`; when it is implemented, its line goes and it gets
   a test of its own. The build fails if Zephyr does not find the module (`undefined symbol FUZ`).
+  The board check's hook on mcumgr's `DFU_PENDING` needs mcumgr's image management, which needs
+  MCUboot, so only `fuz_check_secondary_board()` is tested here; the hook, the signing default and
+  the build check were checked by building a product for a board.
 - `tests/confirm_timeout/`: `CONFIG_FUZ_CONFIRM_TIMEOUT_MS`. The limit starts once, at startup, so
   each case is a build of its own (`CONFIG_TEST_CASE_*` in the app's `Kconfig`, set in
   `testcase.yaml`). It uses `tests/api`'s fakes, but its `sys_reboot()` fake stops the thread
@@ -201,6 +209,8 @@ What a product can set or connect to change how the module works.
 | `CONFIG_FUZ_CONFIRM_AT_BOOT`, `_BY_PRODUCT`, `_BY_CLIENT`, `_BY_ANY` | `Kconfig` (a choice) | Who confirms a new image (see `docs/decisions.md`) |
 | `CONFIG_FUZ_CONFIRM_TIMEOUT_MS` | `Kconfig` | Restart without confirm, so MCUboot reverts, if nothing confirms in time |
 | `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` | `Kconfig` | The product's time to get ready for a restart |
+| `CONFIG_FUZ_BOARD_CHECK` | `Kconfig` | Erase an uploaded image for another board; on with mcumgr's image management |
+| `CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS` | The product's `prj.conf` (Zephyr's option, fuz's default) | Must keep `--custom-tlv 0xa0 <board target>` with the board check (see `docs/user/signing.md`) |
 | `ZEPHYR_EXTRA_MODULES` | The product's `CMakeLists.txt` | How a product finds the module as a git submodule |
 
 ## Further Reading
