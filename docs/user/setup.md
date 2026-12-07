@@ -69,8 +69,8 @@ With MCUboot, fuz builds in its SMP transport (`CONFIG_FUZ_SMP=y`). Set it to `n
 receives SMP in another way, for example with one of Zephyr's own transports;
 `fuz_receive_smp_frame()` then returns `-ENOTSUP`, and the rest of fuz works as before.
 
-The product does two things (see `fuz_write_fn` and `fuz_receive_smp_frame()` in
-`include/fuz/fuz.h` for threads and errors):
+The product does two things (threads and errors: [Writing and receiving](#writing-and-receiving)
+below):
 
 * At startup, it gives fuz the function that writes to its serial port, with `fuz_init()`. fuz calls
   it from mcumgr's thread, once for each frame.
@@ -90,10 +90,61 @@ product has shut down, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` (1500 ms by d
 * When it returns true, the product shuts down in an orderly way and calls
   `fuz_set_ready_for_restart()`. mcumgr then answers the client and restarts after
   `CONFIG_MCUMGR_GRP_OS_RESET_MS`.
-* If the product does not, the client gets *busy* and there is no restart. A product that never calls
+* If the product does not, the client gets *busy*, there is no restart, and
+  `fuz_is_restart_requested()` returns false again: the product resumes. A product that never calls
   `fuz_is_restart_requested()` gets every os reset declined.
+* Keep the main loop running after `fuz_set_ready_for_restart()` until the restart, so that the
+  answer is written out.
 
-The client's `force` is ignored.
+`fuz_is_restart_requested()` returns false again once `fuz_set_ready_for_restart()` has been called,
+whatever its result, so each true is one new request. `fuz_set_ready_for_restart()` applies to the
+request active when it is called: a late call after a timeout restarts for the client's next request
+if one has come, and without an active request nothing is kept. Without mcumgr's os group,
+`fuz_is_restart_requested()` is always false. The client's `force` is ignored.
+
+## Writing and receiving
+
+The write function given to `fuz_init()` (`fuz_write_fn`):
+
+* is called from mcumgr's thread, once for each frame: a whole line of at most 127 bytes that ends
+  with a newline. Write it in one piece, so that the product's own text cannot end up inside it.
+* may run while the product writes to the same port, so the product keeps the two apart, for example
+  by copying the frame to an output buffer that its own thread writes out.
+* should return well within the client's timeout (smpmgr: 2 s for the whole response), since mcumgr
+  handles no other request meanwhile. Writing a whole frame takes about 11 ms at 115200 baud.
+* on failure: fuz leaves out the rest of the response and sends no error response, since the request
+  may have been carried out. The client times out and can send it again.
+
+`fuz_receive_smp_frame()`:
+
+* takes the newline at the end or not, and copies the frame, so it does not block.
+* is always called from the same thread, not from an interrupt: fuz keeps the packet between calls.
+* hands a whole packet to mcumgr's thread, whose priority is
+  `CONFIG_MCUMGR_TRANSPORT_WORKQUEUE_THREAD_PRIO`: if the product's threads have a higher priority,
+  mcumgr only runs while they sleep.
+* drops a broken frame, for example with a wrong checksum, without an error. The client times out
+  and can send the request again.
+
+## Confirm and revert
+
+* `fuz_confirm()`: when the self-test has passed. It also stops the time limit
+  `CONFIG_FUZ_CONFIRM_TIMEOUT_MS`.
+* `fuz_revert()`: when the self-test has failed, after an orderly shutdown as before a restart.
+  Allowed in every confirm mode. It restarts only if MCUboot will start the image in slot 1:
+  normally the previous image, or one the client has marked with SMP *image test* or *confirm*.
+  `-ENOENT` means there is none, for example when the image was flashed with a trailer
+  (`imgtool --pad`) or slot 1 has been erased.
+
+## Reading the images
+
+* `fuz_get_secondary_version()`: slot 1 holds an update waiting to be swapped in, or, after a swap,
+  the previous image. An image counts only when it is complete (a header, the TLV area after the
+  code and exactly one hash TLV), the same check as SMP *image state read*. With swap using offset,
+  fuz looks both one sector in and at the start of the slot.
+* `fuz_is_secondary_pending()`: true after the client has marked the image in slot 1 with SMP *image
+  test* or *confirm*, until the restart, as the pending flag in *image state read*. Not while the
+  running image is not confirmed: MCUboot then goes back at the next restart, which
+  `fuz_is_confirmed()` shows.
 
 ## Log level
 

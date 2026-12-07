@@ -98,7 +98,10 @@ Format the C code before committing with `tools/clang-format/fix.sh` (see
   a function returns, `@return` for a one-sentence answer (a `bool`, or a callback whose errno the
   product chooses), `@param[out]` for out-parameters, `@p` for a parameter in the text; `(void)`
   for functions without arguments. Every file starts with `@file` on a line of its own and then
-  `@brief`: a word after `@file` is read as the file's name.
+  `@brief`: a word after `@file` is read as the file's name. Keep the API's comments short, as in
+  Zephyr's headers: a `@brief`, at most a sentence or two that a caller cannot do without (when to
+  call it, `@note` for a thread rule), and the parameters and return values. The rest (threads,
+  time limits, background) goes in `docs/user/setup.md`, and the reasons in `docs/decisions.md`.
 
 ## Architecture Notes
 
