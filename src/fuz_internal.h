@@ -50,3 +50,21 @@ int fuz_write_out(const uint8_t *data, size_t len);
  */
 int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
 			       struct mcuboot_img_sem_ver *version);
+
+/**
+ * @brief Find a TLV in the protected TLV area of the image at @p off, which MCUboot's hash and
+ * signature cover.
+ *
+ * @param fa The slot, open.
+ * @param off Where the image starts in the slot.
+ * @param type The TLV's type.
+ * @param[out] value_off Where the TLV's value starts in the slot, on success only.
+ * @param[out] len The value's length, on success only.
+ *
+ * @retval 0 Success.
+ * @retval -ENOENT No image starts at @p off.
+ * @retval -ENODATA The image has no protected TLV area, or no TLV of @p type in it.
+ * @retval -errno Other negative errno if the slot could not be read.
+ */
+int fuz_find_protected_tlv(const struct flash_area *fa, off_t off, uint16_t type, off_t *value_off,
+			   uint16_t *len);

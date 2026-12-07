@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/types.h>
 
 #include <zephyr/dfu/mcuboot.h>
@@ -229,6 +230,69 @@ int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
 	}
 
 	return rc;
+}
+
+int fuz_find_protected_tlv(const struct flash_area *fa, off_t off, uint16_t type, off_t *value_off,
+			   uint16_t *len)
+{
+	struct image_header header;
+	struct image_tlv_info info;
+	struct image_tlv tlv;
+	off_t area_off;
+	off_t tlv_off;
+	off_t tlv_end;
+	uint16_t prot_size;
+	int rc;
+
+	rc = read_header(fa, off, &header);
+	if (rc != 0) {
+		return rc;
+	}
+
+	/* The hash and the signature cover the protected area as far as the header says. */
+	prot_size = sys_le16_to_cpu(header.ih_protect_tlv_size);
+	if (prot_size == 0U) {
+		return -ENODATA;
+	}
+
+	area_off = off + sys_le16_to_cpu(header.ih_hdr_size) + sys_le32_to_cpu(header.ih_img_size);
+
+	rc = read_tlv_info(fa, area_off, &info);
+	if (rc == -ENOENT) {
+		return -ENODATA;
+	}
+	if (rc != 0) {
+		return rc;
+	}
+
+	if (sys_le16_to_cpu(info.it_magic) != IMAGE_TLV_PROT_INFO_MAGIC) {
+		return -ENODATA;
+	}
+
+	tlv_end = MIN(area_off + (off_t)prot_size, (off_t)fa->fa_size);
+	tlv_off = area_off + sizeof(info);
+
+	while (tlv_off + (off_t)sizeof(tlv) <= tlv_end) {
+		rc = flash_area_read(fa, tlv_off, &tlv, sizeof(tlv));
+		if (rc != 0) {
+			return rc;
+		}
+
+		if (sys_le16_to_cpu(tlv.it_type) == type) {
+			/* The value must be inside the protected area too. */
+			if (tlv_off + (off_t)sizeof(tlv) + sys_le16_to_cpu(tlv.it_len) > tlv_end) {
+				return -ENODATA;
+			}
+
+			*value_off = tlv_off + sizeof(tlv);
+			*len = sys_le16_to_cpu(tlv.it_len);
+			return 0;
+		}
+
+		tlv_off += sizeof(tlv) + sys_le16_to_cpu(tlv.it_len);
+	}
+
+	return -ENODATA;
 }
 
 int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
