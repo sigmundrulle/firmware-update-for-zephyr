@@ -137,8 +137,8 @@ config FUZ_RESET_READY_TIMEOUT_MS
 	  Keep it shorter than the client's own timeout, or the client gives up before
 	  the busy answer arrives: smpmgr waits 2 s by default (--timeout).
 
-	  fuz turns on mcumgr's reset hook when the product has mcumgr's os group
-	  (CONFIG_MCUMGR_GRP_OS); without it, no client can request a restart.
+	  fuz turns on mcumgr's os group and its reset hook. If the product turns
+	  the os group off (CONFIG_MCUMGR_GRP_OS=n), no client can request a restart.
 
 module = FUZ
 module-str = fuz
