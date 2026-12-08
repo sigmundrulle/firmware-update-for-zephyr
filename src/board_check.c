@@ -64,6 +64,7 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 	bool has_board;
 	int rc;
 
+	/* Where the board target's value is in the slot, and how long it is. */
 	rc = fuz_find_protected_tlv(fa, start, CONFIG_FUZ_BOARD_TLV, &value_off, &len);
 	if (rc != 0 && rc != -ENODATA) {
 		return rc;
@@ -71,6 +72,7 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 
 	has_board = (rc == 0);
 	if (has_board) {
+		/* At most what fits: a longer one is another board, read only for the log. */
 		size_t n = MIN((size_t)len, sizeof(board) - 1U);
 
 		rc = flash_area_read(fa, value_off, board, n);
@@ -79,13 +81,20 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 		}
 		board[n] = '\0';
 
-		/* All of it: a board target that only starts or ends the same is another board. */
+		/*
+		 * The image's board target must be this firmware's CONFIG_BOARD_TARGET, all of
+		 * it: one that only starts or ends the same is another board.
+		 */
 		if (len == strlen(CONFIG_BOARD_TARGET) &&
 		    memcmp(board, CONFIG_BOARD_TARGET, len) == 0) {
 			return 0;
 		}
 	}
 
+	/*
+	 * Another board, or no board target: without its header, neither mcumgr nor MCUboot sees an
+	 * image.
+	 */
 	rc = erase_header_sector(fa, start);
 	if (rc != 0) {
 		LOG_ERR("Could not erase the image in slot 1: %d", rc);

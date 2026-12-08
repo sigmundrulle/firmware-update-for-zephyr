@@ -57,7 +57,7 @@ int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
  *
  * @param fa The slot, open.
  * @param off Where the image starts in the slot.
- * @param type The TLV's type.
+ * @param type The type of the TLV to find.
  * @param[out] value_off Where the TLV's value starts in the slot, on success only.
  * @param[out] len The value's length, on success only.
  *
