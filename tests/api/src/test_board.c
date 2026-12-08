@@ -185,7 +185,7 @@ ZTEST(fuz_board, test_board_target_outside_the_protected_area_does_not_count)
 	size_t prot = IMAGE_HEADER_SIZE + CODE_SIZE;
 	size_t end;
 
-	/* The board target in the unprotected area, which the hash and the signature do not cover. */
+	/* The board target in the unprotected area, which the hash and signature do not cover. */
 	put_image(0, NULL);
 	end = put_tlv(prot + 4U, IMAGE_TLV_SHA256, &slot1[0], 32);
 	end = put_tlv(end, CONFIG_FUZ_BOARD_TLV, CONFIG_BOARD_TARGET, strlen(CONFIG_BOARD_TARGET));

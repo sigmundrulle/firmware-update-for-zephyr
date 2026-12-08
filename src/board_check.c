@@ -104,8 +104,8 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 #if defined(CONFIG_FUZ_BOARD_CHECK)
 
 /* Called by mcumgr in its own thread when a whole image has been uploaded to slot 1. */
-static enum mgmt_cb_return upload_done(uint32_t event, enum mgmt_cb_return prev_status,
-				       int32_t *rc, uint16_t *group, bool *abort_more, void *data,
+static enum mgmt_cb_return upload_done(uint32_t event, enum mgmt_cb_return prev_status, int32_t *rc,
+				       uint16_t *group, bool *abort_more, void *data,
 				       size_t data_size)
 {
 	const struct flash_area *fa;
