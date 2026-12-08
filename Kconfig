@@ -46,12 +46,16 @@ configdefault MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT
 	default n if FUZ
 
 # The board check needs the board target in every image (docs/user/signing.md): added when it is
-# signed, as a TLV of type FUZ_BOARD_TLV (the 0xa0 here must be the same) with the value Zephyr gives
-# BOARD_TARGET (boards/Kconfig). Read before Zephyr's modules/Kconfig.mcuboot, so this default wins;
-# CMakeLists.txt stops the build if a product's own value leaves it out.
+# signed, as a TLV of type FUZ_BOARD_TLV with the value Zephyr gives BOARD_TARGET (boards/Kconfig).
+# Read before Zephyr's modules/Kconfig.mcuboot, so this default wins; CMakeLists.txt stops the build
+# if a product's own value leaves it out.
+
+# The board target TLV's type, for both defaults below.
+fuz-board-tlv := 0xa0
+
 configdefault MCUBOOT_EXTRA_IMGTOOL_ARGS
-	default "--custom-tlv 0xa0 $(BOARD)@$(BOARD_REVISION)/$(BOARD_QUALIFIERS)" if FUZ_BOARD_CHECK && "$(BOARD_REVISION)" != ""
-	default "--custom-tlv 0xa0 $(BOARD)/$(BOARD_QUALIFIERS)" if FUZ_BOARD_CHECK
+	default "--custom-tlv $(fuz-board-tlv) $(BOARD)@$(BOARD_REVISION)/$(BOARD_QUALIFIERS)" if FUZ_BOARD_CHECK && "$(BOARD_REVISION)" != ""
+	default "--custom-tlv $(fuz-board-tlv) $(BOARD)/$(BOARD_QUALIFIERS)" if FUZ_BOARD_CHECK
 
 if FUZ
 
@@ -167,7 +171,7 @@ config FUZ_BOARD_CHECK
 
 config FUZ_BOARD_TLV
 	hex
-	default 0xa0
+	default $(fuz-board-tlv)
 	help
 	  The TLV type of the board target in a signed image. 0xa0 is the first type
 	  imgtool leaves to vendors (--custom-tlv).
