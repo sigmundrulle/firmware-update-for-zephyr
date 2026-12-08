@@ -149,7 +149,9 @@ flowchart LR
   a test of its own. The build fails if Zephyr does not find the module (`undefined symbol FUZ`).
   The board check's hook on mcumgr's `DFU_PENDING` needs mcumgr's image management, which needs
   MCUboot, so only `fuz_check_secondary_board()` is tested here; the hook, the signing default and
-  the build check were checked by building a product for a board.
+  the build check were checked by building a product for a board. Besides images the tests write
+  themselves, it gets images signed by MCUboot's imgtool when the app is built (`CMakeLists.txt`,
+  without a key), so that it is checked against imgtool's format too.
 - `tests/confirm_timeout/`: `CONFIG_FUZ_CONFIRM_TIMEOUT_MS`. The limit starts once, at startup, so
   each case is a build of its own (`CONFIG_TEST_CASE_*` in the app's `Kconfig`, set in
   `testcase.yaml`). It uses `tests/api`'s fakes, but its `sys_reboot()` fake stops the thread

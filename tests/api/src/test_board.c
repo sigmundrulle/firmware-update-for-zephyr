@@ -240,3 +240,47 @@ ZTEST(fuz_board, test_passes_on_an_erase_error)
 
 	zassert_equal(fuz_check_secondary_board(&slot1_area, 0), -EIO);
 }
+
+/* Images signed by imgtool when the tests are built (CMakeLists.txt), in imgtool's own format. */
+static const uint8_t signed_this_board[] = {
+#include "signed_this_board.inc"
+};
+
+static const uint8_t signed_other_board[] = {
+#include "signed_other_board.inc"
+};
+
+static const uint8_t signed_no_board[] = {
+#include "signed_no_board.inc"
+};
+
+/* Copy an image signed by imgtool into slot 1 at off. */
+static void put_signed_image(size_t off, const uint8_t *image, size_t len)
+{
+	zassert_true(off + len <= SLOT1_SIZE, "the signed image fits in slot 1");
+	memcpy(&slot1[off], image, len);
+}
+
+ZTEST(fuz_board, test_keeps_an_imgtool_image_for_this_board)
+{
+	put_signed_image(0, signed_this_board, sizeof(signed_this_board));
+
+	zassert_equal(fuz_check_secondary_board(&slot1_area, 0), 0);
+	zassert_equal(flash_area_erase_fake.call_count, 0, "nothing erased");
+}
+
+ZTEST(fuz_board, test_erases_an_imgtool_image_for_another_board)
+{
+	put_signed_image(SECTOR_SIZE, signed_other_board, sizeof(signed_other_board));
+
+	zassert_equal(fuz_check_secondary_board(&slot1_area, SECTOR_SIZE), 1);
+	zassert_true(sector_is_erased(1));
+}
+
+ZTEST(fuz_board, test_erases_an_imgtool_image_without_a_board_target)
+{
+	put_signed_image(0, signed_no_board, sizeof(signed_no_board));
+
+	zassert_equal(fuz_check_secondary_board(&slot1_area, 0), 1);
+	zassert_true(sector_is_erased(0));
+}
