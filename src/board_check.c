@@ -64,7 +64,7 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 	bool has_board;
 	int rc;
 
-	/* Where the board target's value is in the slot, and how long it is. */
+	/* Find where the board target TLV's value is stored, and its length. */
 	rc = fuz_find_protected_tlv(fa, start, CONFIG_FUZ_BOARD_TLV, &value_off, &len);
 	if (rc != 0 && rc != -ENODATA) {
 		return rc;
@@ -72,7 +72,7 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 
 	has_board = (rc == 0);
 	if (has_board) {
-		/* At most what fits: a longer one is another board, read only for the log. */
+		/* Read the image's board target. */
 		size_t n = MIN((size_t)len, sizeof(board) - 1U);
 
 		rc = flash_area_read(fa, value_off, board, n);
@@ -82,8 +82,8 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 		board[n] = '\0';
 
 		/*
-		 * The image's board target must be this firmware's CONFIG_BOARD_TARGET, all of
-		 * it: one that only starts or ends the same is another board.
+		 * Check that the image's board target is the same as this firmware's
+		 * CONFIG_BOARD_TARGET.
 		 */
 		if (len == strlen(CONFIG_BOARD_TARGET) &&
 		    memcmp(board, CONFIG_BOARD_TARGET, len) == 0) {
@@ -92,8 +92,8 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start)
 	}
 
 	/*
-	 * Another board, or no board target: without its header, neither mcumgr nor MCUboot sees an
-	 * image.
+	 * If the image is for another board, or has no board target, erase its header so that
+	 * mcumgr and MCUboot no longer see an image in slot 1.
 	 */
 	rc = erase_header_sector(fa, start);
 	if (rc != 0) {
@@ -132,12 +132,15 @@ static enum mgmt_cb_return upload_done(uint32_t event, enum mgmt_cb_return prev_
 		return MGMT_CB_OK;
 	}
 
-	/* Where mcumgr wrote the image (flash_img_init_id()). */
+	/* Check the board target of the uploaded image, and erase its header if it is wrong. */
 	(void)fuz_check_secondary_board(fa, (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID));
 
 	flash_area_close(fa);
 
-	/* mcumgr ignores the answer: the client already has its response to the last chunk. */
+	/*
+	 * mcumgr ignores the return value. It sends the response to the last chunk after this
+	 * returns.
+	 */
 	return MGMT_CB_OK;
 }
 

@@ -272,7 +272,7 @@ int fuz_find_protected_tlv(const struct flash_area *fa, off_t off, uint16_t type
 	tlv_end = MIN(area_off + (off_t)prot_size, (off_t)fa->fa_size);
 	tlv_off = area_off + sizeof(info);
 
-	/* One TLV at a time, each a type and a length followed by the value, to the area's end. */
+	/* Go through the TLVs one at a time. */
 	while (tlv_off + (off_t)sizeof(tlv) <= tlv_end) {
 		rc = flash_area_read(fa, tlv_off, &tlv, sizeof(tlv));
 		if (rc != 0) {
