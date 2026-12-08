@@ -17,6 +17,13 @@ menuconfig FUZ
 	# src/image_state.c: the client's image state writes wait for the product's confirm.
 	select MCUMGR_MGMT_NOTIFICATION_HOOKS if MCUMGR && FUZ_CONFIRM_BY_PRODUCT
 	select MCUMGR_SMP_COMMAND_STATUS_HOOKS if MCUMGR && FUZ_CONFIRM_BY_PRODUCT
+	# What an update over SMP needs from mcumgr, on unless the product turns it off
+	# (docs/decisions.md, mcumgr's options). imply does nothing where a dependency is missing,
+	# such as the image group without MCUboot.
+	imply MCUMGR_GRP_IMG
+	imply MCUMGR_GRP_OS
+	imply MCUMGR_GRP_OS_MCUMGR_PARAMS
+	imply IMG_ERASE_PROGRESSIVELY
 	help
 	  Receive a new image on the application's serial port over SMP, test-run it through
 	  MCUboot, and confirm or revert it. The application passes SMP frames to the module and
@@ -25,6 +32,12 @@ menuconfig FUZ
 	  Needs an application built with MCUboot (west build --sysbuild) in one of its swap
 	  modes: swap using offset, swap using move or swap using scratch. The other modes
 	  are not supported.
+
+	  Also turns on, unless the product sets them to n: mcumgr's image group
+	  (CONFIG_MCUMGR_GRP_IMG: upload, test, confirm, state read), its os group
+	  (CONFIG_MCUMGR_GRP_OS: reset, through fuz's restart handshake), the client's
+	  request for the buffer size (CONFIG_MCUMGR_GRP_OS_MCUMGR_PARAMS), and erasing
+	  slot 1 sector by sector during an upload (CONFIG_IMG_ERASE_PROGRESSIVELY).
 
 # The client must not confirm the image in slot 1 before it has run (docs/decisions.md, Who confirms
 # a new image). Zephyr defaults this to y in every swap mode; modules are read before Zephyr's
@@ -124,8 +137,8 @@ config FUZ_RESET_READY_TIMEOUT_MS
 	  Keep it shorter than the client's own timeout, or the client gives up before
 	  the busy answer arrives: smpmgr waits 2 s by default (--timeout).
 
-	  fuz turns on mcumgr's reset hook when the product has mcumgr's os group
-	  (CONFIG_MCUMGR_GRP_OS); without it, no client can request a restart.
+	  fuz turns on mcumgr's os group and its reset hook. If the product turns
+	  the os group off (CONFIG_MCUMGR_GRP_OS=n), no client can request a restart.
 
 module = FUZ
 module-str = fuz

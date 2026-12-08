@@ -77,9 +77,21 @@ below):
 * It passes each line that starts with `0x06 0x09` or `0x04 0x14` to `fuz_receive_smp_frame()`,
   always from the same thread. Other lines are the product's own, and are refused with `-EINVAL`.
 
-fuz does not turn on mcumgr's command groups: the product chooses them in its `prj.conf`. To try the
-transport, turn on `CONFIG_MCUMGR_GRP_OS` and `CONFIG_MCUMGR_GRP_OS_ECHO`, and send an *os echo* from
-an SMP client.
+## mcumgr's options
+
+`CONFIG_FUZ=y` also turns on what an update over SMP needs from mcumgr, so the product sets none of
+it:
+
+| Option | What it does |
+|---|---|
+| `CONFIG_MCUMGR_GRP_IMG` | The image group: upload to slot 1, image test and confirm, state read |
+| `CONFIG_MCUMGR_GRP_OS` | The os group: os reset, through the restart handshake below |
+| `CONFIG_MCUMGR_GRP_OS_MCUMGR_PARAMS` | The client can ask for the buffer size, instead of waiting for an answer on every connection (2 s with `smpmgr`) |
+| `CONFIG_IMG_ERASE_PROGRESSIVELY` | Slot 1 is erased sector by sector during the upload, not the whole image's area at the first request, which can take longer than the client's timeout |
+
+They are defaults: the product can set any of them to `n` in its `prj.conf`. Other groups and
+commands are the product's choice, for example `CONFIG_MCUMGR_GRP_OS_ECHO` to try the transport with
+an *os echo* from an SMP client.
 
 ## Restart
 

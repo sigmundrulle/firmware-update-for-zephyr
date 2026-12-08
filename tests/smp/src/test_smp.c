@@ -163,6 +163,15 @@ ZTEST(fuz_smp, test_refuses_text)
 	expect_silence();
 }
 
+ZTEST(fuz_smp, test_mcumgr_options_from_fuz)
+{
+	/* Not in prj.conf: CONFIG_FUZ implies them. The image group and progressive erase need
+	 * MCUboot's image manager, which native_sim does not have, so imply leaves them off here.
+	 */
+	zassert_true(IS_ENABLED(CONFIG_MCUMGR_GRP_OS));
+	zassert_true(IS_ENABLED(CONFIG_MCUMGR_GRP_OS_MCUMGR_PARAMS));
+}
+
 ZTEST(fuz_smp, test_echo)
 {
 	struct client_request request;
