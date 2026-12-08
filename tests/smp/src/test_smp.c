@@ -9,11 +9,15 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <zephyr/dfu/mcuboot.h>
+#include <zephyr/fff.h>
 #include <zephyr/kernel.h>
+#include <zephyr/mgmt/mcumgr/mgmt/mgmt.h>
 #include <zephyr/mgmt/mcumgr/mgmt/mgmt_defines.h>
 #include <zephyr/mgmt/mcumgr/smp/smp.h>
 #include <zephyr/mgmt/mcumgr/transport/serial.h>
 #include <zephyr/net_buf.h>
+#include <zephyr/sys/atomic.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/toolchain.h>
@@ -157,6 +161,15 @@ ZTEST(fuz_smp, test_refuses_text)
 
 	zassert_equal(fuz_receive_smp_frame((const uint8_t *)text, strlen(text)), -EINVAL);
 	expect_silence();
+}
+
+ZTEST(fuz_smp, test_mcumgr_options_from_fuz)
+{
+	/* Not in prj.conf: CONFIG_FUZ implies them. The image group and progressive erase need
+	 * MCUboot's image manager, which native_sim does not have, so imply leaves them off here.
+	 */
+	zassert_true(IS_ENABLED(CONFIG_MCUMGR_GRP_OS));
+	zassert_true(IS_ENABLED(CONFIG_MCUMGR_GRP_OS_MCUMGR_PARAMS));
 }
 
 ZTEST(fuz_smp, test_echo)
@@ -419,4 +432,108 @@ ZTEST(fuz_smp, test_restart_ready_is_not_kept_for_the_next_request)
 
 	zassert_ok(fuz_set_ready_for_restart());
 	zassert_equal(expect_reset_response(24), 0, "a new request after busy works as the first");
+}
+
+/*
+ * Image state writes: with CONFIG_FUZ_CONFIRM_BY_PRODUCT, the client's image test and image confirm
+ * are rejected until the product has confirmed the running image. mcumgr's image management needs
+ * MCUboot, which native_sim does not have, so a fake image group with only the state command takes
+ * its place and counts the requests that reach it. boot_is_img_confirmed() is a fake too: Zephyr's
+ * is built only with MCUboot.
+ */
+
+/* IMG_MGMT_ID_STATE: img_mgmt.h needs MCUboot's headers, which the test app does not have. */
+#define FAKE_STATE_ID 0
+
+DEFINE_FFF_GLOBALS;
+FAKE_VALUE_FUNC(bool, boot_is_img_confirmed);
+
+/* The image state requests that got past fuz to the image group. */
+static atomic_t state_reads;
+static atomic_t state_writes;
+
+static int fake_state_read(struct smp_streamer *ctxt)
+{
+	ARG_UNUSED(ctxt);
+
+	atomic_inc(&state_reads);
+
+	return MGMT_ERR_EOK;
+}
+
+static int fake_state_write(struct smp_streamer *ctxt)
+{
+	ARG_UNUSED(ctxt);
+
+	atomic_inc(&state_writes);
+
+	return MGMT_ERR_EOK;
+}
+
+static const struct mgmt_handler fake_image_handlers[] = {
+	[FAKE_STATE_ID] = {.mh_read = fake_state_read, .mh_write = fake_state_write},
+};
+
+static struct mgmt_group fake_image_group = {
+	.mg_handlers = fake_image_handlers,
+	.mg_handlers_count = ARRAY_SIZE(fake_image_handlers),
+	.mg_group_id = MGMT_GROUP_ID_IMAGE,
+};
+
+/* Send an image state request while the running image is confirmed or not; returns the rc. */
+static int image_state(uint8_t seq, bool write, bool confirmed)
+{
+	static bool registered;
+	struct client_request request;
+	uint8_t response_seq = 0;
+	int rc = -1;
+
+	if (!registered) {
+		mgmt_register_group(&fake_image_group);
+		registered = true;
+	}
+
+	RESET_FAKE(boot_is_img_confirmed);
+	boot_is_img_confirmed_fake.return_val = confirmed;
+	atomic_clear(&state_reads);
+	atomic_clear(&state_writes);
+
+	client_make_image_state(&request, seq, write);
+	send_frames(&request);
+
+	zassert_ok(k_sem_take(&write_sem, RESPONSE_TIMEOUT));
+	expect_silence();
+	zassert_true(
+		client_read_image_state_rc(written.data, written.len, write, &response_seq, &rc));
+	zassert_equal(response_seq, seq);
+	before(NULL);
+
+	return rc;
+}
+
+ZTEST(fuz_smp, test_image_state_write_waits_for_the_product)
+{
+	int rc = image_state(30, true, false);
+
+	if (IS_ENABLED(CONFIG_FUZ_CONFIRM_BY_PRODUCT)) {
+		zassert_equal(rc, MGMT_ERR_EACCESSDENIED);
+		zassert_equal(atomic_get(&state_writes), 0, "stopped before the image group");
+	} else {
+		zassert_equal(rc, 0, "only CONFIG_FUZ_CONFIRM_BY_PRODUCT stops the client");
+		zassert_equal(atomic_get(&state_writes), 1);
+	}
+
+	expect_still_working();
+}
+
+ZTEST(fuz_smp, test_image_state_write_once_confirmed)
+{
+	zassert_equal(image_state(31, true, true), 0);
+	zassert_equal(atomic_get(&state_writes), 1, "passed on to the image group");
+}
+
+ZTEST(fuz_smp, test_image_state_read_is_not_stopped)
+{
+	zassert_equal(image_state(32, false, false), 0);
+	zassert_equal(atomic_get(&state_reads), 1, "passed on to the image group");
 }

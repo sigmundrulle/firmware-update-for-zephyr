@@ -4,4 +4,9 @@ common:
   integration_platforms:
     - native_sim
 tests:
+  # Default Kconfig: CONFIG_FUZ_CONFIRM_BY_PRODUCT, so fuz stops the client's image state writes.
   fuz.smp: {}
+  # A mode where it does not.
+  fuz.smp.confirm_by_client:
+    extra_configs:
+      - CONFIG_FUZ_CONFIRM_BY_CLIENT=y

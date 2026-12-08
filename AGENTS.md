@@ -18,17 +18,18 @@ we work (branches, pull requests, review, commits, tests) is in
 - `zephyr/module.yml` – tells Zephyr where the module's CMake and Kconfig are (module name
   `fuz`).
 - `Kconfig` – `CONFIG_FUZ`, the SMP transport, who confirms a new image, the time limits, the board
-  check and the module's log level, and fuz's defaults for an mcumgr option and for MCUboot's
-  signing (the board target TLV).
+  check and the module's log level; fuz's defaults for an mcumgr option and for MCUboot's signing
+  (the board target TLV); and the mcumgr options fuz implies.
 - `CMakeLists.txt` – builds `src/` into the application and adds `include/` when
   `CONFIG_FUZ=y`; stops the build if the board check is on and the board target TLV is not signed
   into the image.
 - `include/fuz/` – the public C API (`fuz.h`).
 - `src/` – the implementation: `fuz.c` (setup, confirming and reverting), `image.c` (reading
   the images: the running version, slot 1 and the protected TLVs), `board_check.c` (the board
-  check), `smp.c` (the SMP transport, built with
-  `CONFIG_FUZ_SMP`), `restart.c` (the restart handshake) and `fuz_internal.h` (what they share;
-  not part of the C API). What is implemented so far is under *Architecture Notes*.
+  check), `smp.c` (the SMP transport, built with `CONFIG_FUZ_SMP`), `restart.c` (the restart
+  handshake), `image_state.c` (rejecting the client's image state writes until the product
+  confirms) and `fuz_internal.h` (what they share; not part of the C API). What is implemented so
+  far is under *Architecture Notes*.
 - `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`,
   `tests/confirm_timeout/`, `tests/smp/`).
 - `docs/` – `user/` for products (setup, the SMP buffer size, image signing), `contributor/` for
@@ -100,7 +101,10 @@ Format the C code before committing with `tools/clang-format/fix.sh` (see
   a function returns, `@return` for a one-sentence answer (a `bool`, or a callback whose errno the
   product chooses), `@param[out]` for out-parameters, `@p` for a parameter in the text; `(void)`
   for functions without arguments. Every file starts with `@file` on a line of its own and then
-  `@brief`: a word after `@file` is read as the file's name.
+  `@brief`: a word after `@file` is read as the file's name. Keep the API's comments short, as in
+  Zephyr's headers: a `@brief`, at most a sentence or two that a caller cannot do without (when to
+  call it, `@note` for a thread rule), and the parameters and return values. The rest (threads,
+  time limits, background) goes in `docs/user/setup.md`, and the reasons in `docs/decisions.md`.
 
 ## Architecture Notes
 
@@ -130,9 +134,11 @@ flowchart LR
   before it has run, and the SMP transport (`CONFIG_FUZ_SMP`): `fuz_receive_smp_frame()` passes
   complete packets to mcumgr's thread, which writes the responses with the product's function, one
   frame per call; and the restart handshake (`src/restart.c`): mcumgr's reset hook waits for
-  `fuz_set_ready_for_restart()`, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS`; and the board check
-  (`src/board_check.c`, `CONFIG_FUZ_BOARD_CHECK`): on mcumgr's `DFU_PENDING`, an image in slot 1
-  for another board, or without the board target TLV, has its header's sector erased.
+  `fuz_set_ready_for_restart()`, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS`; with
+  `CONFIG_FUZ_CONFIRM_BY_PRODUCT`, rejecting the client's image state writes until the image is
+  confirmed (`src/image_state.c`, on mcumgr's command hook `MGMT_EVT_OP_CMD_RECV`); and the board
+  check (`src/board_check.c`, `CONFIG_FUZ_BOARD_CHECK`): on mcumgr's `DFU_PENDING`, an image in
+  slot 1 for another board, or without the board target TLV, has its header's sector erased.
 
 ## Testing Strategy
 
@@ -157,9 +163,12 @@ flowchart LR
   `testcase.yaml`). It uses `tests/api`'s fakes, but its `sys_reboot()` fake stops the thread
   instead of `longjmp()`ing: fuz restarts from the system work queue, not the test's thread.
   native_sim's time is simulated in tests, so the sleeps take no real time.
-- `tests/smp/`: the SMP transport and the restart handshake with the real mcumgr (its os echo and
-  os reset), no fakes; an accepted reset would restart after `CONFIG_MCUMGR_GRP_OS_RESET_MS`, set
-  longer than the tests take. `src/client.c` is a
+- `tests/smp/`: the SMP transport, the restart handshake and the rejected image state writes with
+  the real mcumgr (its os echo and os reset); an accepted reset would restart after
+  `CONFIG_MCUMGR_GRP_OS_RESET_MS`, set longer than the tests take. mcumgr's image management needs
+  MCUboot, so a fake image group with only the state command takes its place, and
+  `boot_is_img_confirmed()` is an FFF fake (not `tests/api`'s fakes: this app has the real
+  `sys_reboot()`). Built once per confirm mode that matters (`testcase.yaml`). `src/client.c` is a
   small SMP client that makes requests and checks the responses; `src/test_smp.c` has the suite.
   `fuz_init()` succeeds once per program, so what comes before it is tried in the suite's setup.
 - CI (`.github/workflows/ci.yml`), on every push, two jobs: `format-check` runs
