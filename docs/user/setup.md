@@ -84,10 +84,10 @@ an SMP client.
 ## Restart
 
 With the os group, fuz also turns on mcumgr's reset hook. A client's *os reset* then waits until the
-product has shut down, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` (1500 ms by default):
+product is ready for the restart, at most `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` (1500 ms by default):
 
 * The product calls `fuz_is_restart_requested()` often, for example in every pass of its main loop.
-* When it returns true, the product shuts down in an orderly way and calls
+* When it returns true, the product prepares for the restart (for example saves its state) and calls
   `fuz_set_ready_for_restart()`. mcumgr then answers the client and restarts after
   `CONFIG_MCUMGR_GRP_OS_RESET_MS`.
 * If the product does not, the client gets *busy*, there is no restart, and

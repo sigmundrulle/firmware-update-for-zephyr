@@ -25,7 +25,7 @@ extern "C" {
  *
  * @param data Frame to write, valid only during the call.
  * @param len Number of bytes in @p data.
- * @param user the Pointer initially recieved in fuz_init().
+ * @param user Pointer given to fuz_init(), unchanged.
  *
  * @return 0 on success, negative errno on failure.
  */
@@ -64,7 +64,7 @@ int fuz_receive_smp_frame(const uint8_t *data, size_t len);
 /**
  * @brief Check whether the client has requested a restart (SMP os reset).
  *
- * Call it in every pass of the main loop. When true, shut down and call
+ * Call it in every pass of the main loop. When true, prepare for the restart and call
  * fuz_set_ready_for_restart(), or the client gets busy.
  *
  * @return true if a restart is requested, false otherwise.
@@ -72,7 +72,7 @@ int fuz_receive_smp_frame(const uint8_t *data, size_t len);
 bool fuz_is_restart_requested(void);
 
 /**
- * @brief Tell fuz that the product has shut down and may be restarted.
+ * @brief Tell fuz that the product is ready to be restarted.
  *
  * Keep the main loop running until the restart, so that the answer is written out.
  *
@@ -85,7 +85,8 @@ int fuz_set_ready_for_restart(void);
  * @brief Check whether the running image is confirmed.
  *
  * An image that is not confirmed is being tested: MCUboot goes back to the previous image at the
- * next restart.
+ * next restart. With CONFIG_FUZ_CONFIRM_BY_PRODUCT or _BY_ANY, confirm it with fuz_confirm() when
+ * the self-test has passed.
  *
  * @return true if the running image is confirmed, false otherwise.
  */
