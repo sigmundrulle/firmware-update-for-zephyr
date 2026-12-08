@@ -25,7 +25,7 @@ extern "C" {
  *
  * @param data Frame to write, valid only during the call.
  * @param len Number of bytes in @p data.
- * @param user Pointer given to fuz_init().
+ * @param user the Pointer initially recieved in fuz_init().
  *
  * @return 0 on success, negative errno on failure.
  */
