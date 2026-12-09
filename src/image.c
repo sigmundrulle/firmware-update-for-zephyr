@@ -54,10 +54,35 @@ int fuz_get_running_version(struct mcuboot_img_sem_ver *version)
 	return 0;
 }
 
-/* Check that len bytes at off fit in the slot. */
+/* Check that len bytes at off fit in the slot; counted in 64 bits, so that nothing wraps around. */
 static bool fits_in_slot(const struct flash_area *fa, off_t off, size_t len)
 {
-	return off + (off_t)len <= (off_t)fa->fa_size;
+	return (off >= 0) && ((uint64_t)off + len <= fa->fa_size);
+}
+
+/*
+ * Find where the TLV areas of the image at off start: right after its header and code. Returns 0,
+ * or -ENOENT if that is outside the slot. Counted in 64 bits: on a 32-bit target, a broken header's
+ * sizes would wrap around in off_t, to a negative offset or one inside the code.
+ */
+static int find_tlv_areas(const struct flash_area *fa, off_t off, const struct image_header *header,
+			  off_t *area_off)
+{
+	uint64_t start;
+
+	if (off < 0) {
+		return -ENOENT;
+	}
+
+	start = (uint64_t)off + sys_le16_to_cpu(header->ih_hdr_size) +
+		sys_le32_to_cpu(header->ih_img_size);
+	if (start > fa->fa_size) {
+		return -ENOENT;
+	}
+
+	*area_off = (off_t)start;
+
+	return 0;
 }
 
 /*
@@ -103,9 +128,10 @@ static int find_hash_area(const struct flash_area *fa, off_t off, const struct i
 {
 	int rc;
 
-	/* The TLV areas follow the header and the code. */
-	*area_off =
-		off + sys_le16_to_cpu(header->ih_hdr_size) + sys_le32_to_cpu(header->ih_img_size);
+	rc = find_tlv_areas(fa, off, header, area_off);
+	if (rc != 0) {
+		return rc;
+	}
 
 	rc = read_tlv_info(fa, *area_off, info);
 	if (rc != 0) {
@@ -255,7 +281,11 @@ int fuz_find_protected_tlv(const struct flash_area *fa, off_t off, uint16_t type
 		return -ENODATA;
 	}
 
-	area_off = off + sys_le16_to_cpu(header.ih_hdr_size) + sys_le32_to_cpu(header.ih_img_size);
+	/* A broken header whose code ends past the slot: no TLV area at all. */
+	rc = find_tlv_areas(fa, off, &header, &area_off);
+	if (rc != 0) {
+		return -ENODATA;
+	}
 
 	rc = read_tlv_info(fa, area_off, &info);
 	if (rc == -ENOENT) {
