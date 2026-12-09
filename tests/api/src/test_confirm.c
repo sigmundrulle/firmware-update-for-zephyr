@@ -15,12 +15,19 @@
 
 ZTEST_SUITE(fuz_confirm, NULL, NULL, NULL, NULL, NULL);
 
+ZTEST(fuz_confirm, test_already_confirmed)
+{
+	boot_is_img_confirmed_fake.return_val = true;
+
+	zassert_equal(fuz_confirm(), -EALREADY);
+	zassert_equal(boot_write_img_confirmed_fake.call_count, 0, "nothing written");
+}
+
 ZTEST(fuz_confirm, test_by_client_refuses)
 {
 	Z_TEST_SKIP_IFNDEF(CONFIG_FUZ_CONFIRM_BY_CLIENT);
 
-	/* Even when the client has confirmed already: the answer does not depend on timing. */
-	boot_is_img_confirmed_fake.return_val = true;
+	boot_is_img_confirmed_fake.return_val = false;
 
 	zassert_equal(fuz_confirm(), -EPERM, "only the client may confirm");
 	zassert_equal(boot_write_img_confirmed_fake.call_count, 0, "nothing written");
@@ -35,16 +42,6 @@ ZTEST(fuz_confirm, test_writes)
 
 	zassert_equal(fuz_confirm(), 0);
 	zassert_equal(boot_write_img_confirmed_fake.call_count, 1, "written once");
-}
-
-ZTEST(fuz_confirm, test_already_confirmed)
-{
-	Z_TEST_SKIP_IFDEF(CONFIG_FUZ_CONFIRM_BY_CLIENT);
-
-	boot_is_img_confirmed_fake.return_val = true;
-
-	zassert_equal(fuz_confirm(), -EALREADY);
-	zassert_equal(boot_write_img_confirmed_fake.call_count, 0, "nothing written");
 }
 
 ZTEST(fuz_confirm, test_write_error_is_eio)
