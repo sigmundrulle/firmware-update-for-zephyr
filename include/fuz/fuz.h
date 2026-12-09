@@ -98,8 +98,9 @@ bool fuz_is_confirmed(void);
  * Call it when the self-test has passed.
  *
  * @retval 0 Success.
- * @retval -EALREADY The running image is already confirmed.
- * @retval -EPERM CONFIG_FUZ_CONFIRM_BY_CLIENT is selected, so only the client may confirm.
+ * @retval -EALREADY The running image is already confirmed, in every confirm mode.
+ * @retval -EPERM CONFIG_FUZ_CONFIRM_BY_CLIENT is selected and the image is not confirmed yet, so
+ *         only the client may confirm it.
  * @retval -EIO The confirmation could not be written to flash.
  */
 int fuz_confirm(void);

@@ -162,6 +162,11 @@ int fuz_confirm(void)
 {
 	int rc;
 
+	/* Already confirmed, by anyone: nothing left to decide, so no mode refuses it. */
+	if (fuz_is_confirmed()) {
+		return -EALREADY;
+	}
+
 	if (IS_ENABLED(CONFIG_FUZ_CONFIRM_BY_CLIENT)) {
 		return -EPERM;
 	}

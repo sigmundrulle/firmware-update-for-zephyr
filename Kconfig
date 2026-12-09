@@ -110,7 +110,8 @@ config FUZ_CONFIRM_BY_PRODUCT
 config FUZ_CONFIRM_BY_CLIENT
 	bool "Only the client"
 	help
-	  The client confirms with SMP image confirm, and fuz_confirm() returns -EPERM.
+	  The client confirms with SMP image confirm, and fuz_confirm() returns -EPERM
+	  (-EALREADY once the image is confirmed, as in every mode).
 	  The product can still reject the image with fuz_revert().
 
 config FUZ_CONFIRM_BY_ANY
