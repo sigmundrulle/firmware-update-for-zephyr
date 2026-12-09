@@ -151,5 +151,5 @@ int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version);
 int fuz_is_secondary_pending(void);
 
 #ifdef __cplusplus
-} // extern "C"
+} /* extern "C" */
 #endif
