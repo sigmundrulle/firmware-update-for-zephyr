@@ -92,10 +92,18 @@ it:
 | `CONFIG_MCUMGR_GRP_OS` | The os group: os reset, through the restart handshake below |
 | `CONFIG_MCUMGR_GRP_OS_MCUMGR_PARAMS` | The client can ask for the buffer size, instead of waiting for an answer on every connection (2 s with `smpmgr`) |
 | `CONFIG_IMG_ERASE_PROGRESSIVELY` | Slot 1 is erased sector by sector during the upload, not the whole image's area at the first request, which can take longer than the client's timeout |
+| `CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_SYSBUILD` | The size check: an upload larger than slot 1 minus MCUboot's trailer (`CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE`, from sysbuild) is refused at its first request, instead of after the whole upload |
 
-They are defaults: the product can set any of them to `n` in its `prj.conf`. Other groups and
-commands are the product's choice, for example `CONFIG_MCUMGR_GRP_OS_ECHO` to try the transport with
-an *os echo* from an SMP client.
+They are defaults: the product can set any of them to `n` in its `prj.conf`. The size check is one
+choice of several (`CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_CHECK`): the product picks another, for example
+`CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_DISABLED=y`. Other groups and commands are the product's choice, for
+example `CONFIG_MCUMGR_GRP_OS_ECHO` to try the transport with an *os echo* from an SMP client.
+
+The size check is coarse. mcumgr skips it when slot 1 is at least the trailer smaller than slot 0,
+and does not count the trailer in slot 0. With swap using offset, where slot 1 is one sector larger
+than slot 0, the limit is slot 0's size: an image up to about one sector too large still passes the
+upload, and MCUboot refuses it at the restart. It also refuses images padded with a trailer before
+the upload (`imgtool --pad`), as their size is the whole slot.
 
 ## Restart
 

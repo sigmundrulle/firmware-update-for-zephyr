@@ -18,8 +18,9 @@ we work (branches, pull requests, review, commits, tests) is in
 - `zephyr/module.yml` – tells Zephyr where the module's CMake and Kconfig are (module name
   `fuz`).
 - `Kconfig` – `CONFIG_FUZ`, the SMP transport, who confirms a new image, the time limits, the board
-  check and the module's log level; fuz's defaults for an mcumgr option and for MCUboot's signing
-  (the board target TLV); and the mcumgr options fuz implies.
+  check and the module's log level; fuz's defaults for two mcumgr options (confirming slot 1, the
+  upload's size check) and for MCUboot's signing (the board target TLV); and the mcumgr options fuz
+  implies.
 - `CMakeLists.txt` – builds `src/` into the application and adds `include/` when
   `CONFIG_FUZ=y`; stops the build if the board check is on and the board target TLV is not signed
   into the image.
@@ -155,9 +156,10 @@ flowchart LR
   a test of its own. The build fails if Zephyr does not find the module (`undefined symbol FUZ`).
   The board check's hook on mcumgr's `DFU_PENDING` needs mcumgr's image management, which needs
   MCUboot, so only `fuz_check_secondary_board()` is tested here; the hook, the signing default and
-  the build check were checked by building a product for a board. Besides images the tests write
-  themselves, it gets images signed by MCUboot's imgtool when the app is built (`CMakeLists.txt`,
-  without a key), so that it is checked against imgtool's format too.
+  the build check were checked by building a product for a board, as was fuz's default for mcumgr's
+  size check (`CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_SYSBUILD`), which needs the image group too. Besides
+  images the tests write themselves, it gets images signed by MCUboot's imgtool when the app is
+  built (`CMakeLists.txt`, without a key), so that it is checked against imgtool's format too.
 - `tests/confirm_timeout/`: `CONFIG_FUZ_CONFIRM_TIMEOUT_MS`. The limit starts once, at startup, so
   each case is a build of its own (`CONFIG_TEST_CASE_*` in the app's `Kconfig`, set in
   `testcase.yaml`). It uses `tests/api`'s fakes, but its `sys_reboot()` fake stops the thread
@@ -222,6 +224,7 @@ What a product can set or connect to change how the module works.
 | `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` | `Kconfig` | The product's time to get ready for a restart |
 | `CONFIG_FUZ_BOARD_CHECK` | `Kconfig` | Erase an uploaded image for another board; on with mcumgr's image management |
 | `CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS` | The product's `prj.conf` (Zephyr's option, fuz's default) | Must keep `--custom-tlv 0xa0 <board target>` with the board check (see `docs/user/signing.md`) |
+| `CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_CHECK` | The product's `prj.conf` (Zephyr's choice, fuz's default `_SYSBUILD`) | How mcumgr checks an upload's size at its first request (see `docs/user/setup.md`) |
 | `ZEPHYR_EXTRA_MODULES` | The product's `CMakeLists.txt` | How a product finds the module as a git submodule |
 
 ## Further Reading
