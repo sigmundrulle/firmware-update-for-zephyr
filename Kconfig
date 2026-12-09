@@ -39,11 +39,23 @@ menuconfig FUZ
 	  request for the buffer size (CONFIG_MCUMGR_GRP_OS_MCUMGR_PARAMS), and erasing
 	  slot 1 sector by sector during an upload (CONFIG_IMG_ERASE_PROGRESSIVELY).
 
+	  Also checks an upload's size at its first request, with the overhead sysbuild
+	  computes for MCUboot (CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_SYSBUILD), unless the
+	  product chooses another size check.
+
 # The client must not confirm the image in slot 1 before it has run (docs/decisions.md, Who confirms
 # a new image). Zephyr defaults this to y in every swap mode; modules are read before Zephyr's
 # subsys/, so this default wins. src/fuz.c stops the build if a product sets it to y.
 configdefault MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT
 	default n if FUZ
+
+# An upload too large for MCUboot is refused at its first request, not after the whole upload
+# (docs/decisions.md, mcumgr's options). Zephyr defaults the choice to no check; modules are read
+# before Zephyr's subsys/, so this default wins. Where the option's dependency is missing (no
+# MCUboot overhead from sysbuild), Kconfig falls back to Zephyr's default.
+choice MCUMGR_GRP_IMG_TOO_LARGE_CHECK
+	default MCUMGR_GRP_IMG_TOO_LARGE_SYSBUILD if FUZ
+endchoice
 
 # The board check needs the board target in every image (docs/user/signing.md): added when it is
 # signed, as a TLV of type FUZ_BOARD_TLV with the value Zephyr gives BOARD_TARGET (boards/Kconfig).
