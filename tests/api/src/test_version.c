@@ -219,6 +219,21 @@ ZTEST(fuz_secondary_version, test_image_with_two_hashes_is_not_valid)
 	zassert_equal(fuz_get_secondary_version(&version), -ENOENT);
 }
 
+ZTEST(fuz_secondary_version, test_code_size_past_the_slot_is_not_an_image)
+{
+	struct mcuboot_img_sem_ver version = {.major = 7};
+
+	/*
+	 * A broken header: the code would end far past the slot. On a 32-bit target the TLV offset
+	 * must not wrap around to a negative one, which the flash read refuses with -EINVAL.
+	 */
+	put_tlvs(put_header(0), IMAGE_TLV_INFO_MAGIC, 1);
+	sys_put_le32(0xfffff000U, &slot1[12]);
+
+	zassert_equal(fuz_get_secondary_version(&version), -ENOENT);
+	zassert_equal(version.major, 7, "version left unchanged on failure");
+}
+
 ZTEST(fuz_secondary_version, test_passes_on_a_read_error)
 {
 	struct mcuboot_img_sem_ver version = {.major = 7};
@@ -286,6 +301,26 @@ ZTEST(fuz_secondary_version, test_offset_prefers_the_new_image)
 
 	zassert_equal(fuz_read_secondary_version(&slot1_area, SECTOR, &version), 0);
 	zassert_equal(version.major, 3);
+}
+
+ZTEST(fuz_secondary_version, test_offset_code_size_must_not_wrap_into_the_slot)
+{
+	struct mcuboot_img_sem_ver version = {0};
+	/* The previous image's TLV area, and where the new image's code starts. */
+	uint32_t prev_tlvs = IMAGE_HEADER_SIZE + CODE_SIZE;
+	uint32_t code = SECTOR + IMAGE_HEADER_SIZE;
+
+	/*
+	 * The new image's code size chosen so that, wrapped around in 32 bits, its TLV offset lands
+	 * on the previous image's TLV area: code + size = 2^32 + prev_tlvs. The new image must not
+	 * count, so the previous one is read.
+	 */
+	put_image(0, 1U);
+	put_image(SECTOR, 3U);
+	sys_put_le32(0xffffffffU - code + prev_tlvs + 1U, &slot1[SECTOR + 12]);
+
+	zassert_equal(fuz_read_secondary_version(&slot1_area, SECTOR, &version), 0);
+	zassert_equal(version.major, 1, "the previous image, not the broken one");
 }
 
 ZTEST(fuz_secondary_version, test_offset_empty_slot_holds_no_image)

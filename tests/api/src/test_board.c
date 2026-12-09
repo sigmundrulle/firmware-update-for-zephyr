@@ -180,6 +180,20 @@ ZTEST(fuz_board, test_erases_an_image_without_a_protected_tlv_area)
 	zassert_equal(fuz_check_secondary_board(&slot1_area, 0), 1);
 }
 
+ZTEST(fuz_board, test_erases_an_image_whose_code_size_is_past_the_slot)
+{
+	/*
+	 * A broken header: the code would end far past the slot, so there is no protected TLV area
+	 * and no board target. On a 32-bit target the TLV offset must not wrap around to a negative
+	 * one, which the flash read refuses with -EINVAL, so that the image is erased.
+	 */
+	put_image(0, CONFIG_BOARD_TARGET);
+	sys_put_le32(0xfffff000U, &slot1[12]);
+
+	zassert_equal(fuz_check_secondary_board(&slot1_area, 0), 1);
+	zassert_true(sector_is_erased(0));
+}
+
 ZTEST(fuz_board, test_board_target_outside_the_protected_area_does_not_count)
 {
 	size_t prot = IMAGE_HEADER_SIZE + CODE_SIZE;
