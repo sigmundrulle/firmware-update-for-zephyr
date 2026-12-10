@@ -1,11 +1,12 @@
 /**
  * @file
  * @brief Ztest: at the start of an upload, the sectors where the new image's TLVs go are erased, so
- * that a stopped upload over an earlier copy of the same image holds no image.
+ * that a stopped upload over an earlier copy of the same image holds no image; and the largest
+ * image MCUboot can swap in with swap using offset.
  *
  * On native_sim's simulated flash (4 KB sectors), through the real flash map. The hook on mcumgr's
- * upload needs mcumgr's image management, which needs MCUboot, so only fuz_erase_stale_tlvs() is
- * tested here, the way the hook calls it.
+ * upload needs mcumgr's image management, which needs MCUboot, so only fuz_erase_stale_tlvs() and
+ * fuz_max_upload_size() are tested here.
  */
 #include <errno.h>
 #include <stdbool.h>
@@ -213,4 +214,72 @@ ZTEST(fuz_upload_start, test_code_size_past_the_image_erases_nothing)
 
 	zassert_equal(start_upload(size), -ENOENT);
 	zassert_false(erased(2U * SECTOR, SECTOR), "nothing erased");
+}
+
+/*
+ * fuz_max_upload_size(): MCUboot's largest image for swap using offset. Slots built on
+ * native_sim's flash device, where each sector is SECTOR bytes.
+ */
+static struct flash_area make_slot(off_t off, size_t sectors)
+{
+	return (struct flash_area){
+		.fa_off = off,
+		.fa_size = sectors * SECTOR,
+		.fa_dev = flash_area_get_device(fa),
+	};
+}
+
+ZTEST_SUITE(fuz_upload_size, NULL, setup, NULL, NULL, NULL);
+
+ZTEST(fuz_upload_size, test_slot1_one_sector_larger)
+{
+	/* As the Nucleo's layout: slot 1 one sector larger than slot 0. */
+	struct flash_area slot0 = make_slot(0, 10U);
+	struct flash_area slot1 = make_slot(10 * SECTOR, 11U);
+	uint64_t max_size = 0;
+
+	zassert_ok(fuz_max_upload_size(&slot0, &slot1, SECTOR, &max_size));
+	zassert_equal(max_size, 9U * SECTOR, "slot 0 minus the trailer, as slot 1 minus both");
+}
+
+ZTEST(fuz_upload_size, test_equal_slots)
+{
+	struct flash_area slot0 = make_slot(0, 10U);
+	struct flash_area slot1 = make_slot(10 * SECTOR, 10U);
+	uint64_t max_size = 0;
+
+	zassert_ok(fuz_max_upload_size(&slot0, &slot1, SECTOR, &max_size));
+	zassert_equal(max_size, 8U * SECTOR, "slot 1 minus the trailer and the sector it skips");
+}
+
+ZTEST(fuz_upload_size, test_trailer_of_two_sectors)
+{
+	struct flash_area slot0 = make_slot(0, 10U);
+	struct flash_area slot1 = make_slot(10 * SECTOR, 11U);
+	uint64_t max_size = 0;
+
+	zassert_ok(fuz_max_upload_size(&slot0, &slot1, 2U * SECTOR, &max_size));
+	zassert_equal(max_size, 8U * SECTOR);
+}
+
+ZTEST(fuz_upload_size, test_trailer_that_fills_a_slot_is_refused)
+{
+	struct flash_area slot0 = make_slot(0, 2U);
+	struct flash_area slot1 = make_slot(2 * SECTOR, 2U);
+	uint64_t max_size = 7;
+
+	zassert_equal(fuz_max_upload_size(&slot0, &slot1, SECTOR, &max_size), -EINVAL,
+		      "slot 1 has no room after the trailer and the skipped sector");
+	zassert_equal(max_size, 7U, "left unchanged on failure");
+}
+
+ZTEST(fuz_upload_size, test_unknown_sector_size_is_refused)
+{
+	/* Past the end of native_sim's flash: no page there. */
+	struct flash_area slot0 = make_slot(0, 10U);
+	struct flash_area slot1 = make_slot(0x10000000, 11U);
+	uint64_t max_size = 7;
+
+	zassert_equal(fuz_max_upload_size(&slot0, &slot1, SECTOR, &max_size), -EINVAL);
+	zassert_equal(max_size, 7U, "left unchanged on failure");
 }
