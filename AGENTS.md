@@ -176,7 +176,7 @@ flowchart LR
   `sys_reboot()`). Built once per confirm mode that matters (`testcase.yaml`). `src/client.c` is a
   small SMP client that makes requests and checks the responses; `src/test_smp.c` has the suite.
   `fuz_init()` succeeds once per program, so what comes before it is tried in the suite's setup.
-- `tests/upload/`: `fuz_erase_new_tlvs()` on native_sim's simulated flash (4 KB sectors) and its
+- `tests/upload/`: `fuz_erase_stale_tlvs()` on native_sim's simulated flash (4 KB sectors) and its
   `slot1_partition`, through the real flash map, as mcumgr's progressive erase writes it: a stopped
   upload over an earlier copy of the same image holds no image, and only the TLVs' sectors are
   erased. The hook on mcumgr's `DFU_CHUNK` needs mcumgr's image management, which needs MCUboot, so

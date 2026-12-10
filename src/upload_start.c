@@ -34,8 +34,8 @@ LOG_MODULE_DECLARE(fuz, CONFIG_FUZ_LOG_LEVEL);
 
 #if defined(CONFIG_FLASH_PAGE_LAYOUT)
 
-int fuz_erase_new_tlvs(const struct flash_area *fa, off_t start, const uint8_t *data, size_t len,
-		       uint64_t image_size)
+int fuz_erase_stale_tlvs(const struct flash_area *fa, off_t start, const uint8_t *data, size_t len,
+			 uint64_t image_size)
 {
 	const struct device *dev = flash_area_get_device(fa);
 	struct image_header header;
@@ -117,9 +117,9 @@ static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev
 		return MGMT_CB_OK;
 	}
 
-	err = fuz_erase_new_tlvs(fa, (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID),
-				 check->req->img_data.value, check->req->img_data.len,
-				 check->action->size);
+	err = fuz_erase_stale_tlvs(fa, (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID),
+				   check->req->img_data.value, check->req->img_data.len,
+				   check->action->size);
 
 	flash_area_close(fa);
 

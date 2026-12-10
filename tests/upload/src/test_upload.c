@@ -4,7 +4,7 @@
  * that a stopped upload over an earlier copy of the same image holds no image.
  *
  * On native_sim's simulated flash (4 KB sectors), through the real flash map. The hook on mcumgr's
- * upload needs mcumgr's image management, which needs MCUboot, so only fuz_erase_new_tlvs() is
+ * upload needs mcumgr's image management, which needs MCUboot, so only fuz_erase_stale_tlvs() is
  * tested here, the way the hook calls it.
  */
 #include <errno.h>
@@ -83,7 +83,7 @@ static void upload(size_t len)
 /* What the hook does at the first chunk: the first chunk's bytes and the image's size. */
 static int start_upload(size_t size)
 {
-	return fuz_erase_new_tlvs(fa, 0, image, MIN(size, 256U), size);
+	return fuz_erase_stale_tlvs(fa, 0, image, MIN(size, 256U), size);
 }
 
 static bool erased(off_t off, size_t len)
@@ -188,7 +188,7 @@ ZTEST(fuz_upload_start, test_first_chunk_shorter_than_a_header_erases_nothing)
 
 	upload(size);
 
-	zassert_equal(fuz_erase_new_tlvs(fa, 0, image, IMAGE_HEADER_SIZE - 1U, size), -ENOENT);
+	zassert_equal(fuz_erase_stale_tlvs(fa, 0, image, IMAGE_HEADER_SIZE - 1U, size), -ENOENT);
 	zassert_false(erased(2U * SECTOR, SECTOR), "nothing erased");
 }
 
@@ -198,7 +198,8 @@ ZTEST(fuz_upload_start, test_image_past_the_slot_erases_nothing)
 
 	upload(size);
 
-	zassert_equal(fuz_erase_new_tlvs(fa, 0, image, 256U, (uint64_t)fa->fa_size + 1U), -ENOENT);
+	zassert_equal(fuz_erase_stale_tlvs(fa, 0, image, 256U, (uint64_t)fa->fa_size + 1U),
+		      -ENOENT);
 	zassert_false(erased(2U * SECTOR, SECTOR), "nothing erased");
 }
 

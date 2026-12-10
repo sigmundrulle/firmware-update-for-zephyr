@@ -107,5 +107,5 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start);
  * in the slot: nothing erased.
  * @retval -errno Other negative errno if the flash could not be erased.
  */
-int fuz_erase_new_tlvs(const struct flash_area *fa, off_t start, const uint8_t *data, size_t len,
-		       uint64_t image_size);
+int fuz_erase_stale_tlvs(const struct flash_area *fa, off_t start, const uint8_t *data, size_t len,
+			 uint64_t image_size);
