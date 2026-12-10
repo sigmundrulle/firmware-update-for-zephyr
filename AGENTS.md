@@ -180,7 +180,8 @@ flowchart LR
   `slot1_partition`, through the real flash map, as mcumgr's progressive erase writes it: a stopped
   upload over an earlier copy of the same image holds no image, and only the TLVs' sectors are
   erased. The hook on mcumgr's `DFU_CHUNK` needs mcumgr's image management, which needs MCUboot, so
-  it is not run here; it is checked on a board. `boot_is_img_confirmed()` is an FFF fake.
+  it is not run here; it has been built for a board but not yet run on one. `boot_is_img_confirmed()`
+  is an FFF fake.
 - CI (`.github/workflows/ci.yml`), on every push, two jobs: `format-check` runs
   `tools/clang-format/check.sh`; `tests` runs `tools/setup.sh`, then `west twister -T tests -p
   native_sim --outdir twister-out --inline-logs`, and uploads the report `twister-out/twister.xml`
