@@ -25,7 +25,8 @@ has run. SMP frames are received and answered (`fuz_receive_smp_frame()`, with `
 a client's os reset waits until the product has shut down (`fuz_is_restart_requested()`,
 `fuz_set_ready_for_restart()`). With `CONFIG_FUZ_CONFIRM_BY_PRODUCT`, the client's image state writes
 are rejected until the product has confirmed. An uploaded image for another board is erased
-(`CONFIG_FUZ_BOARD_CHECK`). `CONFIG_FUZ=y` also turns on the mcumgr options an update needs (the
+(`CONFIG_FUZ_BOARD_CHECK`), and a stopped upload cannot be marked for test over an earlier copy
+of the same image (`CONFIG_FUZ_ERASE_STALE_TLVS`). `CONFIG_FUZ=y` also turns on the mcumgr options an update needs (the
 image and os groups, the buffer size request, progressive erase, a size check at the first upload
 request), so the product sets nothing else.
 
