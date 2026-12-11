@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief FFF fakes of the MCUboot and reboot functions fuz calls, defined once for every test file,

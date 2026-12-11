@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
 # Runs clang-format at the version pinned in version.txt, installing it into .venv if needed.
 set -euo pipefail
 

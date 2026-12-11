@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Ztest: SMP frames in with fuz_receive_smp_frame(), and mcumgr's responses out with the
