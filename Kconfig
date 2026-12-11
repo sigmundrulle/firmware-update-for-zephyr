@@ -182,6 +182,27 @@ config FUZ_BOARD_CHECK
 	  default. A product that sets that option itself must include it; the build
 	  stops if it does not.
 
+# Not an option (no prompt): always on where it can be built, as it only fixes a wrong answer
+# (docs/decisions.md, Stale TLVs at upload start).
+config FUZ_ERASE_STALE_TLVS
+	def_bool y
+	depends on MCUMGR_GRP_IMG && IMG_ERASE_PROGRESSIVELY && FLASH_PAGE_LAYOUT
+	select MCUMGR_MGMT_NOTIFICATION_HOOKS
+	select MCUMGR_GRP_IMG_UPLOAD_CHECK_HOOK
+	help
+	  At the first chunk of an upload, fuz erases the sectors of slot 1 where the
+	  new image's TLVs will be written. Not an option: on whenever mcumgr's image
+	  management and progressive erase are.
+
+	  mcumgr erases slot 1 only as it writes (CONFIG_IMG_ERASE_PROGRESSIVELY), so
+	  after a stopped upload an earlier image's TLVs can still be there. If they
+	  hold the new image's hash, as when the same image was uploaded before,
+	  mcumgr would accept the client's image test of the half image, and MCUboot
+	  would refuse it only at the restart. With the sectors erased, the image test
+	  is refused.
+
+	  Costs one or two sector erases at the start of each upload.
+
 config FUZ_BOARD_TLV
 	hex
 	default $(fuz-board-tlv)

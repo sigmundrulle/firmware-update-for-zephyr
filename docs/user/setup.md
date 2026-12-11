@@ -59,6 +59,10 @@ Then run `west update`.
   image for another board. `CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS` left at fuz's default, or with
   `--custom-tlv 0xa0 <board target>` kept in it, so that every image carries its board target (see
   [signing](signing.md#the-board-check-tlv)). The build stops otherwise.
+* With mcumgr's image management and progressive erase (`CONFIG_IMG_ERASE_PROGRESSIVELY`, on by
+  fuz's default), fuz erases the sectors where a new upload's TLVs go at its first chunk
+  (`CONFIG_FUZ_ERASE_STALE_TLVS`), so that the client's *image test* of a stopped upload is refused.
+  It is not an option: the product cannot turn it off.
 
 With `CONFIG_FUZ_CONFIRM_BY_PRODUCT` (the default), the client cannot confirm the running image before
 the product's self-test has passed: while it is not confirmed, the client's image state writes (*image
