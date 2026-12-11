@@ -200,6 +200,7 @@ static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev
 
 	ARG_UNUSED(event);
 	ARG_UNUSED(prev_status);
+	ARG_UNUSED(group);
 	ARG_UNUSED(abort_more);
 	ARG_UNUSED(data_size);
 
@@ -209,15 +210,19 @@ static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev
 	}
 
 #if defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
-	/* Before anything is erased: the same answer as mcumgr's own size check. */
+	/*
+	 * Before anything is erased. An rc, not mcumgr's group error (group 1, rc 30): after a
+	 * group error from this hook, mcumgr (Zephyr 4.4) goes on as if the request had
+	 * succeeded, adds "off" to the error, which clients cannot parse, and does not reset the
+	 * upload.
+	 */
 	if (!fits_for_mcuboot(check->action->size)) {
-		*group = MGMT_GROUP_ID_IMAGE;
-		*rc = IMG_MGMT_ERR_INVALID_IMAGE_TOO_LARGE;
-		return MGMT_CB_ERROR_ERR;
+		LOG_WRN("Upload refused: the image is larger than MCUboot can swap in");
+		*rc = MGMT_ERR_EINVAL;
+		return MGMT_CB_ERROR_RC;
 	}
 #else
 	ARG_UNUSED(rc);
-	ARG_UNUSED(group);
 #endif
 
 #if defined(CONFIG_FUZ_ERASE_STALE_TLVS)

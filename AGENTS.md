@@ -145,7 +145,8 @@ flowchart LR
   at offset 0, the sectors where the new image's TLVs go are erased, so that a stopped upload over an
   earlier copy of the same image is not taken for a whole image; and, on the same hook, the size
   check for swap using offset (`CONFIG_FUZ_UPLOAD_SIZE_CHECK`): an upload larger than MCUboot's
-  `app_max_size()` is refused with `group 1, rc 30` before anything is written.
+  `app_max_size()` is refused with `MGMT_ERR_EINVAL` (`rc 3`) before anything is written (not
+  mcumgr's `group 1, rc 30`: see `docs/decisions.md`, *Upload size with swap using offset*).
 
 ## Testing Strategy
 

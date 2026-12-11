@@ -209,8 +209,9 @@ config FUZ_UPLOAD_SIZE_CHECK
 	select MCUMGR_GRP_IMG_UPLOAD_CHECK_HOOK
 	help
 	  At the first chunk of an upload, fuz refuses an image larger than MCUboot can
-	  swap in, with mcumgr's own answer (group 1, rc 30: image too large), before
-	  anything is written.
+	  swap in, with MGMT_ERR_EINVAL (rc 3), before anything is written. Not mcumgr's
+	  own answer (group 1, rc 30): from this hook, mcumgr adds an offset to that
+	  error, which clients cannot parse, and does not reset the upload.
 
 	  mcumgr's size check (CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_SYSBUILD) allows slot 1
 	  minus the trailer. With swap using offset, MCUboot also leaves out the sector
