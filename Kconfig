@@ -226,6 +226,34 @@ config FUZ_UPLOAD_SIZE_CHECK
 	  app_max_size(): the smaller of slot 0 minus the trailer and slot 1 minus the
 	  trailer and one sector.
 
+config FUZ_REFUSE_DOWNGRADE
+	bool "Refuse to install an image older than the running one"
+	depends on MCUMGR_GRP_IMG
+	select MCUMGR_MGMT_NOTIFICATION_HOOKS
+	select MCUMGR_GRP_IMG_UPLOAD_CHECK_HOOK
+	select MCUMGR_SMP_COMMAND_STATUS_HOOKS
+	help
+	  An upload of an image older than the running one is refused at its first
+	  request. So is the client's image state write (SMP image test and image
+	  confirm) while the running image is confirmed and slot 1 holds an older
+	  image, such as the previous one after an update. The client gets
+	  MGMT_ERR_EACCESSDENIED (rc 11).
+
+	  Versions are compared as MCUboot does by default: major, minor and revision,
+	  not the build number. The same version can be installed again.
+
+	  A revert is not affected: while a new image runs on trial, MCUboot still goes
+	  back to the previous one, and the client's image state writes are not refused
+	  by this check.
+
+	  mcumgr's hook does not say which image a state write names, so a write that
+	  only confirms the running image again is refused too while slot 1 holds an
+	  older image.
+
+	  Protects against a careless downgrade, not an attacker: an older signed image
+	  written to slot 1 another way, such as with a debugger, still starts. That
+	  needs MCUboot's downgrade prevention with a security counter.
+
 config FUZ_BOARD_TLV
 	hex
 	default $(fuz-board-tlv)

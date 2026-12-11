@@ -52,6 +52,40 @@ int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
 			       struct mcuboot_img_sem_ver *version);
 
 /**
+ * @brief Compare two image versions as MCUboot does by default: major, minor and revision, not the
+ * build number.
+ *
+ * @param a The first version.
+ * @param b The second version.
+ *
+ * @return A negative value if @p a is older than @p b, 0 if they are the same version, whatever
+ * their build numbers, and a positive value if @p a is newer.
+ */
+int fuz_version_cmp(const struct mcuboot_img_sem_ver *a, const struct mcuboot_img_sem_ver *b);
+
+/**
+ * @brief Read a new image's version from the first bytes of its upload.
+ *
+ * @param data The first bytes of the new image, from its first upload chunk.
+ * @param len Number of bytes in @p data.
+ * @param[out] version Filled in on success only.
+ *
+ * @retval 0 Success.
+ * @retval -ENOENT @p data does not start with an MCUboot image header.
+ */
+int fuz_read_upload_version(const uint8_t *data, size_t len, struct mcuboot_img_sem_ver *version);
+
+/**
+ * @brief Check whether an image of @p version is older than the running image.
+ *
+ * @param version The version of the image to install.
+ *
+ * @return true if it is older; false if it is not, or if the running image's version cannot be
+ * read (MCUboot still checks the image).
+ */
+bool fuz_is_downgrade(const struct mcuboot_img_sem_ver *version);
+
+/**
  * @brief Find a TLV in the protected TLV area of the image at @p off, which MCUboot's hash and
  * signature cover.
  *
