@@ -16,8 +16,8 @@ it to its build and enables it with `CONFIG_FUZ=y`.
 
 ## Status
 
-**Early.** The C API is declared in `include/fuz/fuz.h`, and the Kconfig options for who confirms a
-new image and the time limits exist. Implemented: `fuz_init()`, `fuz_is_confirmed()`,
+**Complete for a first version, not released yet** (no version is tagged). Implemented:
+`fuz_init()`, `fuz_is_confirmed()`,
 `fuz_confirm()`, `fuz_revert()`, `fuz_get_running_version()`, `fuz_get_secondary_version()` and
 `fuz_is_secondary_pending()`, confirming at startup with `CONFIG_FUZ_CONFIRM_AT_BOOT`, the time limit
 for confirming (`CONFIG_FUZ_CONFIRM_TIMEOUT_MS`), and the client cannot confirm an update before it
@@ -64,4 +64,4 @@ For work on the module (`docs/contributor/`):
 
 For both:
 
-* [Decisions](docs/decisions.md): decisions so far, planned scope and open decisions
+* [Decisions](docs/decisions.md): decisions so far, the scope and open decisions
