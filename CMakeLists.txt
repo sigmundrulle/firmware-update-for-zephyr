@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # The fuz module: built into the application when CONFIG_FUZ is enabled.
 
 if(CONFIG_FUZ)

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 menuconfig FUZ
 	bool "Firmware update for Zephyr (fuz): over SMP (mcumgr) through MCUboot"
 	depends on BOOTLOADER_MCUBOOT || ZTEST

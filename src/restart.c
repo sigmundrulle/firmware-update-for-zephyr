@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief The restart handshake: the client's SMP os reset waits until the product is ready.

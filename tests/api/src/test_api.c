@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Ztest: the module is built into an application, fuz_init() and fuz_is_confirmed() work,

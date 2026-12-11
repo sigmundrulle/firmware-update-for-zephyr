@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief The board check: an uploaded image for another board, or without a board target, has its

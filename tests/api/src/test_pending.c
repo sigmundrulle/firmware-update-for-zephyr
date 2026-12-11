@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Ztest: fuz_is_secondary_pending() for each swap type MCUboot can report.
