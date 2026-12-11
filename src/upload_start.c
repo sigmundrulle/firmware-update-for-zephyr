@@ -1,7 +1,8 @@
 /**
  * @file
- * @brief At the start of an upload, erase the sectors of slot 1 where the new image's TLVs will be
- * written, so that a stopped upload leaves no earlier image's hash there.
+ * @brief At the start of an upload: refuse an image too large for MCUboot's swap using offset, and
+ * erase the sectors of slot 1 where the new image's TLVs will be written, so that a stopped upload
+ * leaves no earlier image's hash there.
  */
 #include <errno.h>
 #include <stdbool.h>
@@ -18,7 +19,7 @@
 
 #include <bootutil/image.h>
 
-#if defined(CONFIG_FUZ_ERASE_STALE_TLVS)
+#if defined(CONFIG_FUZ_ERASE_STALE_TLVS) || defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/init.h>
 /* With CONFIG_MCUMGR_GRP_IMG, also img_mgmt_callbacks.h, which cannot be included on its own. */
@@ -87,22 +88,118 @@ int fuz_erase_stale_tlvs(const struct flash_area *fa, off_t start, const uint8_t
 	return 0;
 }
 
+/* The size of the sector at off in fa, or 0 if the flash driver does not know it. */
+static size_t sector_size_at(const struct flash_area *fa, off_t off)
+{
+	struct flash_pages_info page;
+
+	if (flash_get_page_info_by_offs(flash_area_get_device(fa), fa->fa_off + off, &page) != 0) {
+		return 0;
+	}
+
+	return page.size;
+}
+
+int fuz_max_upload_size(const struct flash_area *slot0, const struct flash_area *slot1,
+			uint32_t footer, uint64_t *max_size)
+{
+	size_t sector = sector_size_at(slot1, 0);
+	uint64_t in_slot0;
+	uint64_t in_slot1;
+
+	/*
+	 * As MCUboot's app_max_size() for swap using offset: the trailer, rounded up to whole
+	 * sectors (sysbuild's footer), at the end of each slot; and in slot 1, the sector the
+	 * update is written past.
+	 */
+	if (sector == 0 || (uint64_t)footer + sector >= slot1->fa_size ||
+	    footer >= slot0->fa_size) {
+		return -EINVAL;
+	}
+
+	in_slot0 = (uint64_t)slot0->fa_size - footer;
+	in_slot1 = (uint64_t)slot1->fa_size - footer - sector;
+	*max_size = MIN(in_slot0, in_slot1);
+
+	return 0;
+}
+
 #endif /* CONFIG_FLASH_PAGE_LAYOUT */
 
-#if defined(CONFIG_FUZ_ERASE_STALE_TLVS)
+#if defined(CONFIG_FUZ_ERASE_STALE_TLVS) || defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
 
-/* Called by mcumgr in its own thread before each upload chunk is written. */
+#if defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
+/* Whether MCUboot could swap in an image of image_size; true if that cannot be worked out. */
+static bool fits_for_mcuboot(uint64_t image_size)
+{
+	const struct flash_area *slot0;
+	const struct flash_area *slot1;
+	uint64_t max_size = 0;
+	int err;
+
+	if (flash_area_open(PARTITION_ID(slot0_partition), &slot0) != 0) {
+		return true;
+	}
+	if (flash_area_open(FUZ_SLOT1_ID, &slot1) != 0) {
+		flash_area_close(slot0);
+		return true;
+	}
+
+	err = fuz_max_upload_size(slot0, slot1, CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE, &max_size);
+
+	flash_area_close(slot1);
+	flash_area_close(slot0);
+
+	if (err != 0) {
+		/* mcumgr's own size check still applies. */
+		LOG_ERR("Could not work out MCUboot's largest image: %d", err);
+		return true;
+	}
+
+	if (image_size > max_size) {
+		LOG_WRN("Upload of %llu B refused: MCUboot swaps at most %llu B",
+			(unsigned long long)image_size, (unsigned long long)max_size);
+		return false;
+	}
+
+	return true;
+}
+#endif /* CONFIG_FUZ_UPLOAD_SIZE_CHECK */
+
+#if defined(CONFIG_FUZ_ERASE_STALE_TLVS)
+/* Erase where the new image's TLVs go; an error is logged, and MCUboot still checks the image. */
+static void erase_stale_tlvs(const struct img_mgmt_upload_check *check)
+{
+	const struct flash_area *fa;
+	int err;
+
+	if (flash_area_open(FUZ_SLOT1_ID, &fa) != 0) {
+		LOG_ERR("Could not open slot 1 to erase its old TLVs");
+		return;
+	}
+
+	err = fuz_erase_stale_tlvs(fa, (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID),
+				   check->req->img_data.value, check->req->img_data.len,
+				   check->action->size);
+
+	flash_area_close(fa);
+
+	/* -ENOENT: not an MCUboot image, or one that does not fit; MCUboot refuses it anyway. */
+	if (err != 0 && err != -ENOENT) {
+		LOG_ERR("Could not erase slot 1 where the new TLVs go: %d", err);
+	}
+}
+#endif /* CONFIG_FUZ_ERASE_STALE_TLVS */
+
+/* Called by mcumgr in its own thread before each upload chunk is written; an error stops it. */
 static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev_status,
 					int32_t *rc, uint16_t *group, bool *abort_more, void *data,
 					size_t data_size)
 {
 	const struct img_mgmt_upload_check *check = data;
-	const struct flash_area *fa;
-	int err;
 
 	ARG_UNUSED(event);
 	ARG_UNUSED(prev_status);
-	ARG_UNUSED(rc);
 	ARG_UNUSED(group);
 	ARG_UNUSED(abort_more);
 	ARG_UNUSED(data_size);
@@ -112,24 +209,20 @@ static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev
 		return MGMT_CB_OK;
 	}
 
-	if (flash_area_open(FUZ_SLOT1_ID, &fa) != 0) {
-		LOG_ERR("Could not open slot 1 to erase its old TLVs");
-		return MGMT_CB_OK;
+#if defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
+	/* An rc, not a group error: from this hook, Zephyr 4.4 sends a group error malformed. */
+	if (!fits_for_mcuboot(check->action->size)) {
+		LOG_WRN("Upload refused: the image is larger than MCUboot can swap in");
+		*rc = MGMT_ERR_EINVAL;
+		return MGMT_CB_ERROR_RC;
 	}
+#else
+	ARG_UNUSED(rc);
+#endif
 
-	err = fuz_erase_stale_tlvs(fa, (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID),
-				   check->req->img_data.value, check->req->img_data.len,
-				   check->action->size);
-
-	flash_area_close(fa);
-
-	/*
-	 * -ENOENT: not an MCUboot image, or one that does not fit; MCUboot refuses it anyway. On an
-	 * erase error the upload goes on as without this option: MCUboot still checks the image.
-	 */
-	if (err != 0 && err != -ENOENT) {
-		LOG_ERR("Could not erase slot 1 where the new TLVs go: %d", err);
-	}
+#if defined(CONFIG_FUZ_ERASE_STALE_TLVS)
+	erase_stale_tlvs(check);
+#endif
 
 	return MGMT_CB_OK;
 }
@@ -148,4 +241,4 @@ static int fuz_upload_start_init(void)
 
 SYS_INIT(fuz_upload_start_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
-#endif /* CONFIG_FUZ_ERASE_STALE_TLVS */
+#endif /* CONFIG_FUZ_ERASE_STALE_TLVS || CONFIG_FUZ_UPLOAD_SIZE_CHECK */

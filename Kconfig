@@ -203,6 +203,29 @@ config FUZ_ERASE_STALE_TLVS
 
 	  Costs one or two sector erases at the start of each upload.
 
+# Not an option (no prompt), as FUZ_ERASE_STALE_TLVS: it only refuses earlier what MCUboot refuses
+# anyway (docs/decisions.md, Upload size with swap using offset).
+config FUZ_UPLOAD_SIZE_CHECK
+	def_bool y
+	depends on MCUMGR_GRP_IMG && MCUBOOT_BOOTLOADER_MODE_SWAP_USING_OFFSET
+	depends on MCUBOOT_UPDATE_FOOTER_SIZE > 0 && FLASH_PAGE_LAYOUT
+	select MCUMGR_MGMT_NOTIFICATION_HOOKS
+	select MCUMGR_GRP_IMG_UPLOAD_CHECK_HOOK
+	help
+	  At the first chunk of an upload, fuz refuses an image larger than MCUboot can
+	  swap in, with MGMT_ERR_EINVAL (rc 3), before anything is written. Not an
+	  option: on whenever MCUboot swaps using offset and sysbuild gives the
+	  footer's size. Not mcumgr's
+	  own answer (group 1, rc 30): from this hook, mcumgr adds an offset to that
+	  error, which clients cannot parse, and does not reset the upload.
+
+	  mcumgr's size check (CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_SYSBUILD) allows slot 1
+	  minus the trailer. With swap using offset, MCUboot also leaves out the sector
+	  an update is written past, so an image up to one sector too large passed the
+	  upload and was refused by MCUboot only at the restart. fuz's limit is MCUboot's
+	  app_max_size(): the smaller of slot 0 minus the trailer and slot 1 minus the
+	  trailer and one sector.
+
 config FUZ_BOARD_TLV
 	hex
 	default $(fuz-board-tlv)
