@@ -106,7 +106,7 @@ example `CONFIG_MCUMGR_GRP_OS_ECHO` to try the transport with an *os echo* from 
 The size check is coarse. mcumgr skips it when slot 1 is at least the trailer smaller than slot 0,
 and does not count the trailer in slot 0. With swap using offset, where slot 1 is one sector larger
 than slot 0, its limit is slot 0's size, one sector more than MCUboot can swap in. fuz closes that
-gap (`CONFIG_FUZ_UPLOAD_SIZE_CHECK`, on with swap using offset): at the first request it refuses an
+gap (`CONFIG_FUZ_UPLOAD_SIZE_CHECK`, always on with swap using offset, not an option): at the first request it refuses an
 image larger than MCUboot's own limit, the smaller of slot 0 minus the trailer and slot 1 minus the
 trailer and one sector, with `MGMT_ERR_EINVAL` (`rc 3`; mcumgr's own check answers `group 1, rc 30`,
 see `docs/decisions.md`). Without it, such an image

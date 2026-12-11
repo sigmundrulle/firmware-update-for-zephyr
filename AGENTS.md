@@ -238,7 +238,6 @@ What a product can set or connect to change how the module works.
 | `CONFIG_FUZ_CONFIRM_TIMEOUT_MS` | `Kconfig` | Restart without confirm, so MCUboot reverts, if nothing confirms in time |
 | `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` | `Kconfig` | The product's time to get ready for a restart |
 | `CONFIG_FUZ_BOARD_CHECK` | `Kconfig` | Erase an uploaded image for another board; on with mcumgr's image management |
-| `CONFIG_FUZ_UPLOAD_SIZE_CHECK` | `Kconfig` | Refuse an upload too large for MCUboot at its first request; on with swap using offset and sysbuild's footer size |
 | `CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS` | The product's `prj.conf` (Zephyr's option, fuz's default) | Must keep `--custom-tlv 0xa0 <board target>` with the board check (see `docs/user/signing.md`) |
 | `CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_CHECK` | The product's `prj.conf` (Zephyr's choice, fuz's default `_SYSBUILD`) | How mcumgr checks an upload's size at its first request (see `docs/user/setup.md`) |
 | `ZEPHYR_EXTRA_MODULES` | The product's `CMakeLists.txt` | How a product finds the module as a git submodule |
