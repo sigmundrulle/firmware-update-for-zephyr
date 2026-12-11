@@ -8,7 +8,7 @@ submodule or a west project, and enables it with `CONFIG_FUZ=y`.
 This file is for AI tools (and people) that open the repository without earlier context: how to
 work here, and where the rest is documented.
 
-Goals and status are in [README.md](README.md). The decisions so far, the planned scope and the
+Goals and status are in [README.md](README.md). The decisions so far, the scope and the
 open decisions are in [docs/decisions.md](docs/decisions.md): read it before changing anything. How
 we work (branches, pull requests, review, commits, tests) is in
 [docs/contributor/contributing.md](docs/contributor/contributing.md).
@@ -121,10 +121,10 @@ flowchart LR
   and builds `CMakeLists.txt` when `CONFIG_FUZ=y`.
 - The repository's own `west.yml` (Zephyr v4.4.2, `mcuboot`, `zcbor`) exists only to build and test
   the module without a product.
-- Planned data flow (see the planned scope in `docs/decisions.md`): the product passes SMP frames
+- Data flow (see the scope in `docs/decisions.md`): the product passes SMP frames
   from its serial port to the module; the module receives the image through mcumgr into the second
   slot and has MCUboot test-run it after a restart; the product reports its self-test result, and
-  the module confirms the image or resets so that MCUboot reverts it. Implemented so far: the setup
+  the module confirms the image or resets so that MCUboot reverts it. Implemented: the setup
   (`fuz_init()`), reading whether the image is confirmed, confirming it (`fuz_confirm()`),
   confirming it at startup (`CONFIG_FUZ_CONFIRM_AT_BOOT`, a `SYS_INIT` in `src/fuz.c`), reverting it
   with a restart (`fuz_revert()`), the time limit for confirming (`CONFIG_FUZ_CONFIRM_TIMEOUT_MS`,
@@ -238,4 +238,4 @@ What a product can set or connect to change how the module works.
   module on its own.
 - [docs/contributor/contributing.md](docs/contributor/contributing.md) – branches, pull requests,
   review, commits and tests.
-- [docs/decisions.md](docs/decisions.md) – decisions so far, planned scope and open decisions.
+- [docs/decisions.md](docs/decisions.md) – decisions so far, the scope and open decisions.
