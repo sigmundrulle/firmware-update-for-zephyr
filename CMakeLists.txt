@@ -6,7 +6,8 @@ if(CONFIG_FUZ)
   zephyr_library()
   zephyr_library_sources(src/board_check.c src/fuz.c src/image.c src/restart.c src/upload_start.c)
   zephyr_library_sources_ifdef(CONFIG_FUZ_SMP src/smp.c)
-  if(CONFIG_FUZ_CONFIRM_BY_PRODUCT AND CONFIG_MCUMGR_SMP_COMMAND_STATUS_HOOKS)
+  if((CONFIG_FUZ_CONFIRM_BY_PRODUCT OR CONFIG_FUZ_REFUSE_DOWNGRADE) AND
+     CONFIG_MCUMGR_SMP_COMMAND_STATUS_HOOKS)
     zephyr_library_sources(src/image_state.c)
   endif()
   # The board check erases every image without the board target, so it must be signed into each.

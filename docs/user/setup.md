@@ -167,6 +167,21 @@ The write function given to `fuz_init()` (`fuz_write_fn`):
   `-ENOENT` means there is none, for example when the image was flashed with a trailer
   (`imgtool --pad`) or slot 1 has been erased.
 
+## Refusing an older image
+
+With `CONFIG_FUZ_REFUSE_DOWNGRADE=y` (off by default), fuz refuses to install an image older than the
+running one, with `MGMT_ERR_EACCESSDENIED`:
+
+* an upload, at its first request, before anything is written;
+* the client's SMP *image test* and *image confirm* while the running image is confirmed and slot 1
+  holds an older image, such as the previous one after an update. fuz does not see which image a
+  write names, so confirming the running image again is refused too then.
+
+Versions are compared on major, minor and revision, as MCUboot does by default; the build number is
+left out, so the same version can be installed again. A revert is not affected: while a new image
+runs on trial, MCUboot still goes back to the previous one. It protects against a careless
+downgrade, not an attacker, who could write an older signed image to slot 1 with a debugger.
+
 ## Reading the images
 
 * `fuz_get_secondary_version()`: slot 1 holds an update waiting to be swapped in, or, after a swap,

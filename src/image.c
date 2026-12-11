@@ -1,11 +1,13 @@
 /**
  * @file
- * @brief Reading MCUboot images: the running image's version and the image in slot 1.
+ * @brief Reading MCUboot images: the running image's version, the image in slot 1, and comparing
+ * versions.
  */
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
 
 #include <zephyr/dfu/mcuboot.h>
@@ -243,6 +245,49 @@ static int read_version_at(const struct flash_area *fa, off_t off,
 	copy_version(&header, version);
 
 	return 0;
+}
+
+int fuz_version_cmp(const struct mcuboot_img_sem_ver *a, const struct mcuboot_img_sem_ver *b)
+{
+	if (a->major != b->major) {
+		return (a->major < b->major) ? -1 : 1;
+	}
+	if (a->minor != b->minor) {
+		return (a->minor < b->minor) ? -1 : 1;
+	}
+	if (a->revision != b->revision) {
+		return (a->revision < b->revision) ? -1 : 1;
+	}
+
+	return 0;
+}
+
+int fuz_read_upload_version(const uint8_t *data, size_t len, struct mcuboot_img_sem_ver *version)
+{
+	struct image_header header;
+
+	if (len < sizeof(header)) {
+		return -ENOENT;
+	}
+	memcpy(&header, data, sizeof(header));
+	if (sys_le32_to_cpu(header.ih_magic) != IMAGE_MAGIC) {
+		return -ENOENT;
+	}
+
+	copy_version(&header, version);
+
+	return 0;
+}
+
+bool fuz_is_downgrade(const struct mcuboot_img_sem_ver *version)
+{
+	struct mcuboot_img_sem_ver running;
+
+	if (fuz_get_running_version(&running) != 0) {
+		return false;
+	}
+
+	return fuz_version_cmp(version, &running) < 0;
 }
 
 int fuz_read_secondary_version(const struct flash_area *fa, off_t start,

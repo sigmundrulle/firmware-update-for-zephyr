@@ -1,7 +1,8 @@
 /**
  * @file
- * @brief With CONFIG_FUZ_CONFIRM_BY_PRODUCT, the client's image state writes (SMP image test and
- * image confirm) are rejected until the product has confirmed the running image.
+ * @brief The client's image state writes (SMP image test and image confirm) are rejected: with
+ * CONFIG_FUZ_CONFIRM_BY_PRODUCT until the product has confirmed the running image, and with
+ * CONFIG_FUZ_REFUSE_DOWNGRADE while slot 1 holds an image older than the confirmed running one.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -17,8 +18,27 @@
 #include <zephyr/toolchain.h>
 
 #include "fuz/fuz.h"
+#include "fuz_internal.h"
 
 LOG_MODULE_DECLARE(fuz, CONFIG_FUZ_LOG_LEVEL);
+
+#if defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
+/*
+ * Whether an image state write could install an older image: the running image is confirmed and
+ * slot 1 holds an older one. While the running image is on trial, slot 1 holds the image MCUboot
+ * goes back to, so nothing is refused then.
+ */
+static bool secondary_is_downgrade(void)
+{
+	struct mcuboot_img_sem_ver version;
+
+	if (!fuz_is_confirmed() || fuz_get_secondary_version(&version) != 0) {
+		return false;
+	}
+
+	return fuz_is_downgrade(&version);
+}
+#endif /* CONFIG_FUZ_REFUSE_DOWNGRADE */
 
 /* Called by mcumgr in its own thread before each SMP command; an error stops the command. */
 static enum mgmt_cb_return smp_command_received(uint32_t event, enum mgmt_cb_return prev_status,
@@ -40,14 +60,26 @@ static enum mgmt_cb_return smp_command_received(uint32_t event, enum mgmt_cb_ret
 		return MGMT_CB_OK;
 	}
 
-	if (fuz_is_confirmed()) {
-		return MGMT_CB_OK;
+#if defined(CONFIG_FUZ_CONFIRM_BY_PRODUCT)
+	if (!fuz_is_confirmed()) {
+		LOG_WRN("Image state write rejected: the product has not confirmed the "
+			"running image");
+		*rc = MGMT_ERR_EACCESSDENIED;
+		return MGMT_CB_ERROR_RC;
 	}
+#endif
 
-	LOG_WRN("Image state write rejected: the product has not confirmed the running image");
-	*rc = MGMT_ERR_EACCESSDENIED;
+#if defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
+	/* The hook does not say which image the write names, so any write is refused. */
+	if (secondary_is_downgrade()) {
+		LOG_WRN("Image state write rejected: slot 1 holds an image older than the "
+			"running one");
+		*rc = MGMT_ERR_EACCESSDENIED;
+		return MGMT_CB_ERROR_RC;
+	}
+#endif
 
-	return MGMT_CB_ERROR_RC;
+	return MGMT_CB_OK;
 }
 
 static struct mgmt_callback smp_command_callback = {

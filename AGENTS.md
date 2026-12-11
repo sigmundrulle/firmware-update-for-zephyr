@@ -146,7 +146,11 @@ flowchart LR
   earlier copy of the same image is not taken for a whole image; and, on the same hook, the size
   check for swap using offset (`CONFIG_FUZ_UPLOAD_SIZE_CHECK`): an upload larger than MCUboot's
   `app_max_size()` is refused with `MGMT_ERR_EINVAL` (`rc 3`) before anything is written (not
-  mcumgr's `group 1, rc 30`: see `docs/decisions.md`, *Upload size with swap using offset*).
+  mcumgr's `group 1, rc 30`: see `docs/decisions.md`, *Upload size with swap using offset*);
+  and refusing a downgrade (`CONFIG_FUZ_REFUSE_DOWNGRADE`, off by default): on the same hook, an
+  upload older than the running image, and on the command hook (`src/image_state.c`), an image
+  state write while the running image is confirmed and slot 1 holds an older one, with
+  `MGMT_ERR_EACCESSDENIED` (`rc 11`).
 
 ## Testing Strategy
 
@@ -238,6 +242,7 @@ What a product can set or connect to change how the module works.
 | `CONFIG_FUZ_CONFIRM_TIMEOUT_MS` | `Kconfig` | Restart without confirm, so MCUboot reverts, if nothing confirms in time |
 | `CONFIG_FUZ_RESET_READY_TIMEOUT_MS` | `Kconfig` | The product's time to get ready for a restart |
 | `CONFIG_FUZ_BOARD_CHECK` | `Kconfig` | Erase an uploaded image for another board; on with mcumgr's image management |
+| `CONFIG_FUZ_REFUSE_DOWNGRADE` | `Kconfig` | Refuse to install an image older than the running one; off by default |
 | `CONFIG_MCUBOOT_EXTRA_IMGTOOL_ARGS` | The product's `prj.conf` (Zephyr's option, fuz's default) | Must keep `--custom-tlv 0xa0 <board target>` with the board check (see `docs/user/signing.md`) |
 | `CONFIG_MCUMGR_GRP_IMG_TOO_LARGE_CHECK` | The product's `prj.conf` (Zephyr's choice, fuz's default `_SYSBUILD`) | How mcumgr checks an upload's size at its first request (see `docs/user/setup.md`) |
 | `ZEPHYR_EXTRA_MODULES` | The product's `CMakeLists.txt` | How a product finds the module as a git submodule |

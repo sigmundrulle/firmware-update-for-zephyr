@@ -1,8 +1,8 @@
 /**
  * @file
- * @brief At the start of an upload: refuse an image too large for MCUboot's swap using offset, and
- * erase the sectors of slot 1 where the new image's TLVs will be written, so that a stopped upload
- * leaves no earlier image's hash there.
+ * @brief At the start of an upload: refuse an image too large for MCUboot's swap using offset or
+ * older than the running one, and erase the sectors of slot 1 where the new image's TLVs will be
+ * written, so that a stopped upload leaves no earlier image's hash there.
  */
 #include <errno.h>
 #include <stdbool.h>
@@ -19,7 +19,8 @@
 
 #include <bootutil/image.h>
 
-#if defined(CONFIG_FUZ_ERASE_STALE_TLVS) || defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
+#if defined(CONFIG_FUZ_ERASE_STALE_TLVS) || defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK) ||               \
+	defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/init.h>
 /* With CONFIG_MCUMGR_GRP_IMG, also img_mgmt_callbacks.h, which cannot be included on its own. */
@@ -126,7 +127,8 @@ int fuz_max_upload_size(const struct flash_area *slot0, const struct flash_area 
 
 #endif /* CONFIG_FLASH_PAGE_LAYOUT */
 
-#if defined(CONFIG_FUZ_ERASE_STALE_TLVS) || defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
+#if defined(CONFIG_FUZ_ERASE_STALE_TLVS) || defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK) ||               \
+	defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
 
 #if defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
 /* Whether MCUboot could swap in an image of image_size; true if that cannot be worked out. */
@@ -165,6 +167,22 @@ static bool fits_for_mcuboot(uint64_t image_size)
 	return true;
 }
 #endif /* CONFIG_FUZ_UPLOAD_SIZE_CHECK */
+
+#if defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
+/* Whether the image being uploaded is older than the running one; false if that is not known. */
+static bool upload_is_downgrade(const struct img_mgmt_upload_check *check)
+{
+	struct mcuboot_img_sem_ver version;
+
+	/* Not an MCUboot image: mcumgr and MCUboot refuse it anyway. */
+	if (fuz_read_upload_version(check->req->img_data.value, check->req->img_data.len,
+				    &version) != 0) {
+		return false;
+	}
+
+	return fuz_is_downgrade(&version);
+}
+#endif /* CONFIG_FUZ_REFUSE_DOWNGRADE */
 
 #if defined(CONFIG_FUZ_ERASE_STALE_TLVS)
 /* Erase where the new image's TLVs go; an error is logged, and MCUboot still checks the image. */
@@ -216,7 +234,17 @@ static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev
 		*rc = MGMT_ERR_EINVAL;
 		return MGMT_CB_ERROR_RC;
 	}
-#else
+#endif
+
+#if defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
+	if (upload_is_downgrade(check)) {
+		LOG_WRN("Upload refused: the image is older than the running one");
+		*rc = MGMT_ERR_EACCESSDENIED;
+		return MGMT_CB_ERROR_RC;
+	}
+#endif
+
+#if !defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK) && !defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
 	ARG_UNUSED(rc);
 #endif
 
@@ -241,4 +269,4 @@ static int fuz_upload_start_init(void)
 
 SYS_INIT(fuz_upload_start_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 
-#endif /* CONFIG_FUZ_ERASE_STALE_TLVS || CONFIG_FUZ_UPLOAD_SIZE_CHECK */
+#endif /* the options on the upload hook */

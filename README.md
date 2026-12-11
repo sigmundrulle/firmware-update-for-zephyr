@@ -27,7 +27,8 @@ a client's os reset waits until the product has shut down (`fuz_is_restart_reque
 are rejected until the product has confirmed. An uploaded image for another board is erased
 (`CONFIG_FUZ_BOARD_CHECK`), and a stopped upload cannot be marked for test over an earlier copy
 of the same image (always, with progressive erase); with swap using offset, an upload too large for
-MCUboot is refused at its first request (always). `CONFIG_FUZ=y` also turns on the mcumgr options an update needs (the
+MCUboot is refused at its first request (always). An image older than the running one can be
+refused (`CONFIG_FUZ_REFUSE_DOWNGRADE`). `CONFIG_FUZ=y` also turns on the mcumgr options an update needs (the
 image and os groups, the buffer size request, progressive erase, a size check at the first upload
 request), so the product sets nothing else.
 
