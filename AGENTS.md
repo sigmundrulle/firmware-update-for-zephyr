@@ -183,9 +183,11 @@ flowchart LR
 - `tests/upload/`: `fuz_erase_stale_tlvs()` on native_sim's simulated flash (4 KB sectors) and its
   `slot1_partition`, through the real flash map, as mcumgr's progressive erase writes it: a stopped
   upload over an earlier copy of the same image holds no image, and only the TLVs' sectors are
-  erased; and `fuz_max_upload_size()` with slots built on the same flash device. The hook on mcumgr's `DFU_CHUNK` needs mcumgr's image management, which needs MCUboot, so
-  it is not run here; it has been built for a board but not yet run on one. `boot_is_img_confirmed()`
-  is an FFF fake.
+  erased; and `fuz_max_upload_size()` with slots built on the same flash device. The hook on
+  mcumgr's `DFU_CHUNK` needs mcumgr's image management, which needs MCUboot, so it is not run here;
+  it has been run on a Nucleo with P02's hardware test (case 2.1: *image test* after a stopped upload
+  refused with `rc 8`; case 3.6: an upload over MCUboot's limit refused at its first request with
+  `rc 3`). `boot_is_img_confirmed()` is an FFF fake.
 - CI (`.github/workflows/ci.yml`), on every push, two jobs: `format-check` runs
   `tools/clang-format/check.sh`; `tests` runs `tools/setup.sh`, then `west twister -T tests -p
   native_sim --outdir twister-out --inline-logs`, and uploads the report `twister-out/twister.xml`

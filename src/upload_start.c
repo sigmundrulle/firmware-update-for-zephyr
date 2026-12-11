@@ -210,12 +210,7 @@ static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev
 	}
 
 #if defined(CONFIG_FUZ_UPLOAD_SIZE_CHECK)
-	/*
-	 * Before anything is erased. An rc, not mcumgr's group error (group 1, rc 30): after a
-	 * group error from this hook, mcumgr (Zephyr 4.4) goes on as if the request had
-	 * succeeded, adds "off" to the error, which clients cannot parse, and does not reset the
-	 * upload.
-	 */
+	/* An rc, not a group error: from this hook, Zephyr 4.4 sends a group error malformed. */
 	if (!fits_for_mcuboot(check->action->size)) {
 		LOG_WRN("Upload refused: the image is larger than MCUboot can swap in");
 		*rc = MGMT_ERR_EINVAL;
