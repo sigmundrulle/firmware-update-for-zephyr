@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Reading MCUboot images: the running image's version, the image in slot 1, and comparing

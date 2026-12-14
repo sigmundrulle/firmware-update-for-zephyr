@@ -19,6 +19,11 @@
 * A short summary in the imperative, under 72 characters ("Add the reset hook"), then a blank line and
   the why if it is not obvious.
 
+## License
+
+* Contributions are under the MIT license ([LICENSE](../../LICENSE)).
+* A new source file starts with `SPDX-License-Identifier: MIT` in a comment, as the others do.
+
 ## Tests
 
 * Run the tests before pushing: `west twister -T tests -p native_sim` (see [Development](development.md)).

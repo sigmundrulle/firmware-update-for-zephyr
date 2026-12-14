@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief fuz's SMP transport: frames in from the product, mcumgr's responses out to it.

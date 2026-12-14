@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief The client's image state writes (SMP image test and image confirm) are rejected: with

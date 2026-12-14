@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Ztest: at the start of an upload, the sectors where the new image's TLVs go are erased, so
