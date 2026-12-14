@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Ztest: fuz_confirm() and the confirm at startup in each confirm mode (the variants in

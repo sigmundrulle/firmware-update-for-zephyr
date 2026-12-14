@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief FFF fakes of the MCUboot, flash map and reboot functions fuz calls: native_sim has no

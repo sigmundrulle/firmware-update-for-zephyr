@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Ztest: fuz's SMP transport on native_sim, with the real mcumgr (run with Twister, see README.md).
 
 cmake_minimum_required(VERSION 3.20.0)

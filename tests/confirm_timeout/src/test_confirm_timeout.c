@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Ztest: the CONFIG_FUZ_CONFIRM_TIMEOUT_MS time limit, one case per build

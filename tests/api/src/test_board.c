@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief Ztest: the board check: an image in slot 1 for another board, or without a board target,

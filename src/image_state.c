@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief With CONFIG_FUZ_CONFIRM_BY_PRODUCT, the client's image state writes (SMP image test and

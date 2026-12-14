@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Ztest: erasing where a new upload's TLVs go (src/upload_start.c), on native_sim's simulated flash
 # with its real sectors (run with Twister, see docs/contributor/development.md).
 

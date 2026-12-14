@@ -67,3 +67,7 @@ For work on the module (`docs/contributor/`):
 For both:
 
 * [Decisions](docs/decisions.md): decisions so far, planned scope and open decisions
+
+## License
+
+MIT, see [LICENSE](LICENSE).

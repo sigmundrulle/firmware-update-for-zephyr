@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /**
  * @file
  * @brief At the start of an upload: refuse an image too large for MCUboot's swap using offset, and
