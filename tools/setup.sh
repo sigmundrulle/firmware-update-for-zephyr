@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
 #
 # Set up the west workspace for building and testing the module on its own, inside the repository:
 #

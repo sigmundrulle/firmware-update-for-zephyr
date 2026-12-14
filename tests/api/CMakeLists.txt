@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Ztest: fuz's C API on native_sim, with FFF fakes of the MCUboot functions it calls (run with
 # Twister, see docs/contributor/development.md). One file per area of the API, one test suite per
 # file.

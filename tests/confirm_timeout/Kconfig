@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # The case this build tests, set in testcase.yaml: fuz starts the time limit once, at startup, so
 # each case needs a program of its own.
 

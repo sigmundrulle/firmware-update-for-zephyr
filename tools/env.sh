@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Activate the module's west workspace in this terminal: source tools/env.sh
 #
 # Uses the host's gcc (ZEPHYR_TOOLCHAIN_VARIANT=host), which is all native_sim needs.
