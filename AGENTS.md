@@ -27,12 +27,12 @@ we work (branches, pull requests, review, commits, tests) is in
 - `include/fuz/` – the public C API (`fuz.h`).
 - `src/` – the implementation: `fuz.c` (setup, confirming and reverting), `image.c` (reading
   the images: the running version, slot 1 and the protected TLVs), `board_check.c` (the board
-  check), `smp.c` (the SMP transport, built with `CONFIG_FUZ_SMP`), `restart.c` (the restart
+  check), `upload_start.c` (erasing where a new upload's TLVs go), `smp.c` (the SMP transport, built with `CONFIG_FUZ_SMP`), `restart.c` (the restart
   handshake), `image_state.c` (rejecting the client's image state writes until the product
   confirms) and `fuz_internal.h` (what they share; not part of the C API). What is implemented so
   far is under *Architecture Notes*.
 - `tests/` – Ztest apps, one folder each, run by Twister on `native_sim` (`tests/api/`,
-  `tests/confirm_timeout/`, `tests/smp/`).
+  `tests/confirm_timeout/`, `tests/smp/`, `tests/upload/`).
 - `docs/` – `user/` for products (setup, the SMP buffer size, image signing), `contributor/` for
   work on the module (development, contributing), and the decisions (`decisions.md`) for both.
 - `west.yml`, `tools/` – the west workspace for developing the module on its own; not used by a
@@ -139,7 +139,10 @@ flowchart LR
   `CONFIG_FUZ_CONFIRM_BY_PRODUCT`, rejecting the client's image state writes until the image is
   confirmed (`src/image_state.c`, on mcumgr's command hook `MGMT_EVT_OP_CMD_RECV`); and the board
   check (`src/board_check.c`, `CONFIG_FUZ_BOARD_CHECK`): on mcumgr's `DFU_PENDING`, an image in
-  slot 1 for another board, or without the board target TLV, has its header's sector erased.
+  slot 1 for another board, or without the board target TLV, has its header's sector erased; and
+  erasing stale TLVs (`src/upload_start.c`, `CONFIG_FUZ_ERASE_STALE_TLVS`): on mcumgr's `DFU_CHUNK`
+  at offset 0, the sectors where the new image's TLVs go are erased, so that a stopped upload over an
+  earlier copy of the same image is not taken for a whole image.
 
 ## Testing Strategy
 
@@ -173,6 +176,12 @@ flowchart LR
   `sys_reboot()`). Built once per confirm mode that matters (`testcase.yaml`). `src/client.c` is a
   small SMP client that makes requests and checks the responses; `src/test_smp.c` has the suite.
   `fuz_init()` succeeds once per program, so what comes before it is tried in the suite's setup.
+- `tests/upload/`: `fuz_erase_stale_tlvs()` on native_sim's simulated flash (4 KB sectors) and its
+  `slot1_partition`, through the real flash map, as mcumgr's progressive erase writes it: a stopped
+  upload over an earlier copy of the same image holds no image, and only the TLVs' sectors are
+  erased. The hook on mcumgr's `DFU_CHUNK` needs mcumgr's image management, which needs MCUboot, so
+  it is not run here; it has been run on a Nucleo with P02's hardware test (case 2.1: *image test*
+  after a stopped upload refused with `rc 8`). `boot_is_img_confirmed()` is an FFF fake.
 - CI (`.github/workflows/ci.yml`), on every push, two jobs: `format-check` runs
   `tools/clang-format/check.sh`; `tests` runs `tools/setup.sh`, then `west twister -T tests -p
   native_sim --outdir twister-out --inline-logs`, and uploads the report `twister-out/twister.xml`

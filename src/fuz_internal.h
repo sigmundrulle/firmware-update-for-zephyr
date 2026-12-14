@@ -87,3 +87,25 @@ int fuz_find_protected_tlv(const struct flash_area *fa, off_t off, uint16_t type
  * @retval -errno Other negative errno if the slot could not be read or erased.
  */
 int fuz_check_secondary_board(const struct flash_area *fa, off_t start);
+
+/**
+ * @brief Erase the sectors of slot 1 where a new image's TLVs will be written, at the start of its
+ * upload.
+ *
+ * mcumgr erases slot 1 only as it writes, so after a stopped upload an earlier image's TLVs can
+ * still be where the new image's go. If they hold the new image's hash, mcumgr would accept an
+ * image test of the half image. Needs CONFIG_FLASH_PAGE_LAYOUT.
+ *
+ * @param fa Slot 1, open.
+ * @param start Where the image starts in the slot.
+ * @param data The first bytes of the new image, from its first upload chunk.
+ * @param len Number of bytes in @p data.
+ * @param image_size The size of the whole image: header, code and TLVs.
+ *
+ * @retval 0 The sectors were erased.
+ * @retval -ENOENT @p data does not start with an MCUboot image header, or its TLVs would not fit
+ * in the slot: nothing erased.
+ * @retval -errno Other negative errno if the flash could not be erased.
+ */
+int fuz_erase_stale_tlvs(const struct flash_area *fa, off_t start, const uint8_t *data, size_t len,
+			 uint64_t image_size);
