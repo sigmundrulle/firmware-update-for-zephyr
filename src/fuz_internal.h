@@ -109,3 +109,21 @@ int fuz_check_secondary_board(const struct flash_area *fa, off_t start);
  */
 int fuz_erase_stale_tlvs(const struct flash_area *fa, off_t start, const uint8_t *data, size_t len,
 			 uint64_t image_size);
+
+/**
+ * @brief The largest image MCUboot can swap in with swap using offset, as its app_max_size().
+ *
+ * The smaller of slot 0 minus @p footer and slot 1 minus @p footer and one sector (an update is
+ * written one sector into slot 1). Needs CONFIG_FLASH_PAGE_LAYOUT, for the sector's size.
+ *
+ * @param slot0 Slot 0, open.
+ * @param slot1 Slot 1, open.
+ * @param footer MCUboot's trailer rounded up to whole sectors: CONFIG_MCUBOOT_UPDATE_FOOTER_SIZE,
+ * from sysbuild.
+ * @param[out] max_size Header, code and TLVs at most, in bytes; on success only.
+ *
+ * @retval 0 Success.
+ * @retval -EINVAL The sector size is not known, or @p footer does not leave room in a slot.
+ */
+int fuz_max_upload_size(const struct flash_area *slot0, const struct flash_area *slot1,
+			uint32_t footer, uint64_t *max_size);
