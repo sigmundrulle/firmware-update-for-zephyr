@@ -219,7 +219,7 @@ flowchart LR
 - Keep the module product-neutral: no product, board or customer names in code or commits; in the
   documentation, only non-secret products, as examples.
 - Do not add functions to the public C API without agreement in a reviewed pull request: the API is
-  still being designed.
+- Do not add functions to the public C API without agreement in a reviewed pull request.
 - Do not invent facts: if something is not in the repository or was not tested, say so.
 
 ## Extensibility Hooks
