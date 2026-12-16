@@ -344,6 +344,49 @@ ZTEST(fuz_secondary_version, test_offset_does_not_fall_back_after_a_read_error)
 	zassert_equal(version.major, 7, "version left unchanged on failure");
 }
 
+/* Where mcumgr looks: only at the start offset, as the downgrade check on image state writes. */
+
+ZTEST(fuz_secondary_version, test_mcumgr_reads_a_new_image_one_sector_in)
+{
+	struct mcuboot_img_sem_ver version = {0};
+
+	put_image(0, 1U);
+	put_image(SECTOR, 3U);
+
+	zassert_equal(fuz_read_mcumgr_secondary_version(&slot1_area, SECTOR, &version), 0);
+	zassert_equal(version.major, 3);
+}
+
+ZTEST(fuz_secondary_version, test_mcumgr_does_not_see_the_previous_image_at_the_start)
+{
+	struct mcuboot_img_sem_ver version = {.major = 7};
+
+	/* After a confirmed swap using offset, the previous image is at the start. */
+	put_image(0, 1U);
+
+	zassert_equal(fuz_read_mcumgr_secondary_version(&slot1_area, SECTOR, &version), -ENOENT);
+	zassert_equal(version.major, 7, "version left unchanged on failure");
+}
+
+ZTEST(fuz_secondary_version, test_mcumgr_get_refuses_null)
+{
+	zassert_equal(fuz_get_mcumgr_secondary_version(NULL), -EINVAL);
+	zassert_equal(flash_area_open_fake.call_count, 0, "nothing opened");
+}
+
+ZTEST(fuz_secondary_version, test_mcumgr_get_reads_slot1)
+{
+	struct mcuboot_img_sem_ver version = {0};
+
+	/* native_sim's start offset is 0. */
+	put_image(0, 2U);
+
+	zassert_equal(fuz_get_mcumgr_secondary_version(&version), 0);
+	zassert_equal(flash_area_open_fake.arg0_val, PARTITION_ID(slot1_partition), "slot 1");
+	zassert_equal(flash_area_close_fake.call_count, 1, "closed again");
+	zassert_equal(version.major, 2);
+}
+
 /* The first bytes of an upload: an image header with version major.minor.revision+build_num. */
 static void put_upload_header(uint8_t *data, uint8_t major, uint8_t minor, uint16_t revision,
 			      uint32_t build_num)

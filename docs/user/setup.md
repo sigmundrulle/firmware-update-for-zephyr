@@ -174,8 +174,10 @@ running one, with MGMT_ERR_EACCESSDENIED. This is checked at two points:
 
 * an upload, at its first request, before anything is written;
 * the client's SMP *image test* and *image confirm* while the running image is confirmed and slot 1
-  holds an older image, such as the previous one after an update. fuz does not see which image a
-  write names, so confirming the running image again is refused too then.
+  holds an older image where mcumgr looks for it: with swap using move or scratch, the previous one
+  after an update. fuz does not see which image a write names, so confirming the running image
+  again is refused too then. With swap using offset, the previous image is where mcumgr does not
+  look (it cannot be marked for test anyway), so these writes are not refused.
 
 Versions are compared on major, minor and revision, as MCUboot does by default; the build number is
 left out, so the same version can be installed again. A revert is not affected: while a new image

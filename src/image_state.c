@@ -26,14 +26,16 @@ LOG_MODULE_DECLARE(fuz, CONFIG_FUZ_LOG_LEVEL);
 #if defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
 /*
  * Whether an image state write could install an older image: the running image is confirmed and
- * slot 1 holds an older one. While the running image is on trial, slot 1 holds the image MCUboot
- * goes back to, so nothing is refused then.
+ * slot 1 holds an older one where mcumgr looks for it. While the running image is on trial, slot 1
+ * holds the image MCUboot goes back to, so nothing is refused then. With swap using offset, the
+ * previous image after a confirmed swap is where mcumgr does not look, so it cannot be marked for
+ * test and nothing is refused either.
  */
 static bool secondary_is_downgrade(void)
 {
 	struct mcuboot_img_sem_ver version;
 
-	if (!fuz_is_confirmed() || fuz_get_secondary_version(&version) != 0) {
+	if (!fuz_is_confirmed() || fuz_get_mcumgr_secondary_version(&version) != 0) {
 		return false;
 	}
 
@@ -61,6 +63,11 @@ static enum mgmt_cb_return smp_command_received(uint32_t event, enum mgmt_cb_ret
 		return MGMT_CB_OK;
 	}
 
+	/*
+	 * From here on, the command is an image test or an image confirm; the hook does not say
+	 * which, nor which image it names.
+	 */
+
 #if defined(CONFIG_FUZ_CONFIRM_BY_PRODUCT)
 	if (!fuz_is_confirmed()) {
 		LOG_WRN("Image state write rejected: the product has not confirmed the "
@@ -71,7 +78,7 @@ static enum mgmt_cb_return smp_command_received(uint32_t event, enum mgmt_cb_ret
 #endif
 
 #if defined(CONFIG_FUZ_REFUSE_DOWNGRADE)
-	/* The hook does not say which image the write names, so any write is refused. */
+	/* Any write is refused, a confirm of the running image too. */
 	if (secondary_is_downgrade()) {
 		LOG_WRN("Image state write rejected: slot 1 holds an image older than the "
 			"running one");
