@@ -223,7 +223,7 @@ static enum mgmt_cb_return upload_chunk(uint32_t event, enum mgmt_cb_return prev
 	ARG_UNUSED(abort_more);
 	ARG_UNUSED(data_size);
 
-	/* Offset 0: a new upload. */
+	/* Only the first chunk (offset 0) is checked: it holds the image's header. */
 	if (check->req->off != 0 || check->action->area_id != FUZ_SLOT1_ID) {
 		return MGMT_CB_OK;
 	}
