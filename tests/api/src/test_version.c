@@ -343,3 +343,140 @@ ZTEST(fuz_secondary_version, test_offset_does_not_fall_back_after_a_read_error)
 	zassert_equal(flash_area_read_fake.call_count, 1, "not read again at the start");
 	zassert_equal(version.major, 7, "version left unchanged on failure");
 }
+
+/* Where mcumgr looks: only at the start offset, as the downgrade check on image state writes. */
+
+ZTEST(fuz_secondary_version, test_mcumgr_reads_a_new_image_one_sector_in)
+{
+	struct mcuboot_img_sem_ver version = {0};
+
+	put_image(0, 1U);
+	put_image(SECTOR, 3U);
+
+	zassert_equal(fuz_read_mcumgr_secondary_version(&slot1_area, SECTOR, &version), 0);
+	zassert_equal(version.major, 3);
+}
+
+ZTEST(fuz_secondary_version, test_mcumgr_does_not_see_the_previous_image_at_the_start)
+{
+	struct mcuboot_img_sem_ver version = {.major = 7};
+
+	/* After a confirmed swap using offset, the previous image is at the start. */
+	put_image(0, 1U);
+
+	zassert_equal(fuz_read_mcumgr_secondary_version(&slot1_area, SECTOR, &version), -ENOENT);
+	zassert_equal(version.major, 7, "version left unchanged on failure");
+}
+
+ZTEST(fuz_secondary_version, test_mcumgr_get_refuses_null)
+{
+	zassert_equal(fuz_get_mcumgr_secondary_version(NULL), -EINVAL);
+	zassert_equal(flash_area_open_fake.call_count, 0, "nothing opened");
+}
+
+ZTEST(fuz_secondary_version, test_mcumgr_get_reads_slot1)
+{
+	struct mcuboot_img_sem_ver version = {0};
+
+	/* native_sim's start offset is 0. */
+	put_image(0, 2U);
+
+	zassert_equal(fuz_get_mcumgr_secondary_version(&version), 0);
+	zassert_equal(flash_area_open_fake.arg0_val, PARTITION_ID(slot1_partition), "slot 1");
+	zassert_equal(flash_area_close_fake.call_count, 1, "closed again");
+	zassert_equal(version.major, 2);
+}
+
+/* The first bytes of an upload: an image header with version major.minor.revision+build_num. */
+static void put_upload_header(uint8_t *data, uint8_t major, uint8_t minor, uint16_t revision,
+			      uint32_t build_num)
+{
+	memset(data, 0, IMAGE_HEADER_SIZE);
+	sys_put_le32(IMAGE_MAGIC, &data[0]);
+	sys_put_le16(IMAGE_HEADER_SIZE, &data[8]);
+	data[20] = major;
+	data[21] = minor;
+	sys_put_le16(revision, &data[22]);
+	sys_put_le32(build_num, &data[24]);
+}
+
+static int version_cmp(uint8_t a_major, uint8_t a_minor, uint16_t a_revision, uint32_t a_build,
+		       uint8_t b_major, uint8_t b_minor, uint16_t b_revision, uint32_t b_build)
+{
+	const struct mcuboot_img_sem_ver a = {a_major, a_minor, a_revision, a_build};
+	const struct mcuboot_img_sem_ver b = {b_major, b_minor, b_revision, b_build};
+
+	return fuz_version_cmp(&a, &b);
+}
+
+ZTEST(fuz_version, test_version_cmp_orders_major_minor_and_revision)
+{
+	zassert_true(version_cmp(1, 2, 3, 0, 1, 2, 3, 0) == 0, "the same version");
+	zassert_true(version_cmp(1, 2, 3, 0, 1, 2, 4, 0) < 0, "older revision");
+	zassert_true(version_cmp(1, 3, 0, 0, 1, 2, 9, 0) > 0, "newer minor, lower revision");
+	zassert_true(version_cmp(2, 0, 0, 0, 1, 255, 65535, 0) > 0, "newer major wins");
+	zassert_true(version_cmp(1, 10, 0, 0, 1, 9, 0, 0) > 0, "numbers, not text: 10 after 9");
+	zassert_true(version_cmp(0, 9, 0, 0, 1, 0, 0, 0) < 0, "older major");
+}
+
+ZTEST(fuz_version, test_version_cmp_ignores_the_build_number)
+{
+	zassert_true(version_cmp(1, 2, 3, 5, 1, 2, 3, 4) == 0, "as MCUboot does by default");
+	zassert_true(version_cmp(1, 2, 3, 0, 1, 2, 4, 9) < 0, "the revision still decides");
+}
+
+ZTEST(fuz_version, test_upload_version_reads_the_header)
+{
+	uint8_t data[IMAGE_HEADER_SIZE + 16];
+	struct mcuboot_img_sem_ver version = {0};
+
+	put_upload_header(data, 1, 2, 300, 70000);
+
+	zassert_equal(fuz_read_upload_version(data, sizeof(data), &version), 0);
+	zassert_equal(version.major, 1);
+	zassert_equal(version.minor, 2);
+	zassert_equal(version.revision, 300, "little-endian, as in the image");
+	zassert_equal(version.build_num, 70000, "little-endian, as in the image");
+}
+
+ZTEST(fuz_version, test_upload_version_needs_an_image_header)
+{
+	uint8_t data[IMAGE_HEADER_SIZE];
+	struct mcuboot_img_sem_ver version = {.major = 7};
+
+	put_upload_header(data, 1, 2, 3, 4);
+	zassert_equal(fuz_read_upload_version(data, IMAGE_HEADER_SIZE - 1, &version), -ENOENT,
+		      "shorter than a header");
+
+	data[0] ^= 0xffU;
+	zassert_equal(fuz_read_upload_version(data, sizeof(data), &version), -ENOENT, "no magic");
+	zassert_equal(version.major, 7, "version left unchanged on failure");
+}
+
+/* The running image is 2.1.3+4 (read_header_v2_1_3_4). */
+static bool is_downgrade(uint8_t major, uint8_t minor, uint16_t revision, uint32_t build_num)
+{
+	const struct mcuboot_img_sem_ver version = {major, minor, revision, build_num};
+
+	boot_read_bank_header_fake.custom_fake = read_header_v2_1_3_4;
+
+	return fuz_is_downgrade(&version);
+}
+
+ZTEST(fuz_version, test_downgrade_is_an_older_version_than_the_running_one)
+{
+	zassert_true(is_downgrade(2, 1, 2, 9), "older revision");
+	zassert_true(is_downgrade(1, 9, 9, 0), "older major");
+	zassert_false(is_downgrade(2, 1, 3, 0), "the same version, a lower build number");
+	zassert_false(is_downgrade(2, 1, 4, 0), "newer revision");
+	zassert_false(is_downgrade(3, 0, 0, 0), "newer major");
+}
+
+ZTEST(fuz_version, test_downgrade_refuses_nothing_if_the_running_version_is_unknown)
+{
+	const struct mcuboot_img_sem_ver version = {0, 0, 0, 0};
+
+	boot_read_bank_header_fake.return_val = -EIO;
+
+	zassert_false(fuz_is_downgrade(&version), "MCUboot still checks the image");
+}

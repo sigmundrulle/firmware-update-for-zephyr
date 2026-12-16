@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: MIT */
 /**
  * @file
- * @brief Reading MCUboot images: the running image's version and the image in slot 1.
+ * @brief Reading MCUboot images: the running image's version, the image in slot 1, and comparing
+ * versions.
  */
 #include <errno.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <sys/types.h>
 
 #include <zephyr/dfu/mcuboot.h>
@@ -246,6 +248,49 @@ static int read_version_at(const struct flash_area *fa, off_t off,
 	return 0;
 }
 
+int fuz_version_cmp(const struct mcuboot_img_sem_ver *a, const struct mcuboot_img_sem_ver *b)
+{
+	if (a->major != b->major) {
+		return (a->major < b->major) ? -1 : 1;
+	}
+	if (a->minor != b->minor) {
+		return (a->minor < b->minor) ? -1 : 1;
+	}
+	if (a->revision != b->revision) {
+		return (a->revision < b->revision) ? -1 : 1;
+	}
+
+	return 0;
+}
+
+int fuz_read_upload_version(const uint8_t *data, size_t len, struct mcuboot_img_sem_ver *version)
+{
+	struct image_header header;
+
+	if (len < sizeof(header)) {
+		return -ENOENT;
+	}
+	memcpy(&header, data, sizeof(header));
+	if (sys_le32_to_cpu(header.ih_magic) != IMAGE_MAGIC) {
+		return -ENOENT;
+	}
+
+	copy_version(&header, version);
+
+	return 0;
+}
+
+bool fuz_is_downgrade(const struct mcuboot_img_sem_ver *version)
+{
+	struct mcuboot_img_sem_ver running;
+
+	if (fuz_get_running_version(&running) != 0) {
+		return false;
+	}
+
+	return fuz_version_cmp(version, &running) < 0;
+}
+
 int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
 			       struct mcuboot_img_sem_ver *version)
 {
@@ -257,6 +302,12 @@ int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
 	}
 
 	return rc;
+}
+
+int fuz_read_mcumgr_secondary_version(const struct flash_area *fa, off_t start,
+				      struct mcuboot_img_sem_ver *version)
+{
+	return read_version_at(fa, start, version);
 }
 
 int fuz_find_protected_tlv(const struct flash_area *fa, off_t off, uint16_t type, off_t *value_off,
@@ -327,7 +378,8 @@ int fuz_find_protected_tlv(const struct flash_area *fa, off_t off, uint16_t type
 	return -ENODATA;
 }
 
-int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
+/* Open slot 1 and read its image's version, either way fuz looks or only where mcumgr looks. */
+static int get_secondary_version(struct mcuboot_img_sem_ver *version, bool as_mcumgr)
 {
 	const struct flash_area *fa;
 	off_t start;
@@ -348,7 +400,11 @@ int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
 	 * the start while the previous image waits to be swapped back; elsewhere at the start.
 	 */
 	start = (off_t)boot_get_image_start_offset(FUZ_SLOT1_ID);
-	rc = fuz_read_secondary_version(fa, start, version);
+	if (as_mcumgr) {
+		rc = fuz_read_mcumgr_secondary_version(fa, start, version);
+	} else {
+		rc = fuz_read_secondary_version(fa, start, version);
+	}
 
 	flash_area_close(fa);
 
@@ -357,6 +413,16 @@ int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
 	}
 
 	return rc;
+}
+
+int fuz_get_secondary_version(struct mcuboot_img_sem_ver *version)
+{
+	return get_secondary_version(version, false);
+}
+
+int fuz_get_mcumgr_secondary_version(struct mcuboot_img_sem_ver *version)
+{
+	return get_secondary_version(version, true);
 }
 
 int fuz_is_secondary_pending(void)

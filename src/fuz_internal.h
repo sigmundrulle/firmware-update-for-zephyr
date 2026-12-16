@@ -53,6 +53,70 @@ int fuz_read_secondary_version(const struct flash_area *fa, off_t start,
 			       struct mcuboot_img_sem_ver *version);
 
 /**
+ * @brief Read the version of the image in slot 1 only where mcumgr looks for it, at @p start.
+ *
+ * With swap using offset, the previous image at the start of the slot after a confirmed swap is
+ * not read: mcumgr cannot mark it for test. Takes @p start for the tests, as
+ * fuz_read_secondary_version() does.
+ *
+ * @param fa Slot 1, open.
+ * @param start Where Zephyr places the image in the slot.
+ * @param[out] version Filled in on success only.
+ *
+ * @retval 0 Success.
+ * @retval -ENOENT No complete image at @p start.
+ * @retval -errno Other negative errno if slot 1 could not be read.
+ */
+int fuz_read_mcumgr_secondary_version(const struct flash_area *fa, off_t start,
+				      struct mcuboot_img_sem_ver *version);
+
+/**
+ * @brief Open slot 1 and read its image's version where mcumgr looks for it.
+ *
+ * @param[out] version Filled in on success only.
+ *
+ * @retval 0 Success.
+ * @retval -EINVAL @p version is NULL.
+ * @retval -ENOENT No complete image where mcumgr looks.
+ * @retval -errno Other negative errno if slot 1 could not be opened or read.
+ */
+int fuz_get_mcumgr_secondary_version(struct mcuboot_img_sem_ver *version);
+
+/**
+ * @brief Compare two image versions as MCUboot does by default: major, minor and revision, not the
+ * build number.
+ *
+ * @param a The first version.
+ * @param b The second version.
+ *
+ * @return A negative value if @p a is older than @p b, 0 if they are the same version, whatever
+ * their build numbers, and a positive value if @p a is newer.
+ */
+int fuz_version_cmp(const struct mcuboot_img_sem_ver *a, const struct mcuboot_img_sem_ver *b);
+
+/**
+ * @brief Read a new image's version from the first bytes of its upload.
+ *
+ * @param data The first bytes of the new image, from its first upload chunk.
+ * @param len Number of bytes in @p data.
+ * @param[out] version Filled in on success only.
+ *
+ * @retval 0 Success.
+ * @retval -ENOENT @p data does not start with an MCUboot image header.
+ */
+int fuz_read_upload_version(const uint8_t *data, size_t len, struct mcuboot_img_sem_ver *version);
+
+/**
+ * @brief Check whether an image of @p version is older than the running image.
+ *
+ * @param version The version of the image to install.
+ *
+ * @return true if it is older; false if it is not, or if the running image's version cannot be
+ * read (MCUboot still checks the image).
+ */
+bool fuz_is_downgrade(const struct mcuboot_img_sem_ver *version);
+
+/**
  * @brief Find a TLV in the protected TLV area of the image at @p off, which MCUboot's hash and
  * signature cover.
  *
