@@ -170,7 +170,7 @@ The write function given to `fuz_init()` (`fuz_write_fn`):
 ## Refusing an older image
 
 With `CONFIG_FUZ_REFUSE_DOWNGRADE=y` (off by default), fuz refuses to install an image older than the
-running one, with `MGMT_ERR_EACCESSDENIED`:
+running one, with MGMT_ERR_EACCESSDENIED. This is checked at two points:
 
 * an upload, at its first request, before anything is written;
 * the client's SMP *image test* and *image confirm* while the running image is confirmed and slot 1
